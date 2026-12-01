@@ -14,8 +14,8 @@
 ## 2. 學習地圖進度總覽
 - **階段零：開發環境與多階段專案架構建置**
   - [x] `0.1` 安裝 .NET SDK、確認編輯器設定（已通過驗收 ✅）
-  - [ ] `0.2` 一次建好完整學習 Workspace（`.sln`） ← **目前進行中**
-  - [ ] `0.3` Docker PostgreSQL / Redis、DBeaver 與 API 測試工具
+  - [x] `0.2` 一次建好完整學習 Workspace（`.sln`）（已通過驗收 ✅）
+  - [ ] `0.3` Docker PostgreSQL / Redis、DBeaver 與 API 測試工具 ← **目前進行中**
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
   - [ ] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）
   - [ ] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）
@@ -42,7 +42,9 @@
   - [ ] `5.5` CORS、Docker Compose 全功能聯調與面試級 README.md
 
 ## 3. 學習筆記與教練備忘
-- **已紮實掌握**：`.NET SDK` vs `.NET Runtime`（含 Framework-dependent 部署觀念）、`global.json`、`.csproj` 結構、`bin/` & `obj/` 忽略原則、`using` 匯入機制與字串內插 `$"..."`。
+- **已紮實掌握**：
+  - `0.1`：`.NET SDK` vs `.NET Runtime`（含 Framework-dependent 部署觀念）、`global.json`、`.csproj` 結構、`bin/` & `obj/` 忽略原則、`using` 匯入機制與字串內插 `$"..."`。
+  - `0.2`：`.sln` 總方案檔與 `.csproj` 專案檔關係、`dotnet new webapi --use-controllers`、`dotnet sln add / list / remove`、`dotnet build` vs `dotnet run --project`。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
