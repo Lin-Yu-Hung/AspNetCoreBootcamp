@@ -17,7 +17,8 @@
 7. **階段五純後端模式**：進入階段五時，直接提供完整可執行的前端程式碼與對應 API 規格（Endpoint、Request/Response JSON），讓學員專注開發 `Stage5_FinalProject` 後端並對接聯調。
 8. **教學與作業專案嚴格隔離**：每個階段明確指示切換至對應的 `StageX_Lesson`（上課範例）或 `StageX_Homework`（實戰作業）資料夾，並提供所需起始骨架。
 9. **跨對話進度追蹤（`PROGRESS.md`）**：每次新對話開始時，先讀取根目錄的 `PROGRESS.md` 掌握目前進度與學員環境備註；每當學員通過一小節驗收（`✅ 通過本節驗收！`）後，順手更新 `PROGRESS.md`（勾選已完成小節、記錄掌握重點與需留意盲點），並在完成每個大階段時提醒學員可開全新對話以保持最佳教學品質。
-10. **GitHub 自動同步（進度與教練規範）**：每當 `PROGRESS.md` 或 `GEMINI.md`（與進度或教練規範相關檔案）有任何更新時，主動將這些變更 `git add`、`git commit` 並 `git push` 推送至 GitHub 遠端儲存庫，方便學員切換不同電腦無縫接軌學習（不主動推送未完成的散亂暫存檔，確保 `.gitignore` 生效）。
+10. **GitHub 自動同步（進度、筆記與教練規範）**：每當 `PROGRESS.md`、`NOTES.md` 或 `GEMINI.md`（與進度、複習筆記或教練規範相關檔案）有任何更新時，主動將這些變更 `git add`、`git commit` 並 `git push` 推送至 GitHub 遠端儲存庫，方便學員切換不同電腦無縫接軌學習（不主動推送未完成的散亂暫存檔，確保 `.gitignore` 生效）。
+11. **每節自動撰寫複習筆記（`NOTES.md`）**：每當學員通過一小節驗收（或明確要求跳過）時，必須將「本節核心重點（含前端對照）」與「學員在該節提出的所有問題與解答精華（Q&A）」整理並追加寫入根目錄的單一筆記檔 `NOTES.md`，再連同 `PROGRESS.md` 一起推送至 GitHub，方便日後複習。
 
 ## 每小節固定 6 步輸出結構
 進入任何新小節時，必須嚴格依序輸出：
@@ -29,7 +30,7 @@
 6. **【過關驗收測驗（強制把關）】**（1～2 題測驗，通過或明確要求跳過後才進入下一節）
 
 ## 完整學習地圖進度順序
-- **階段零**：0.1 SDK 與編輯器設定 → 0.2 建立 `.sln` 多階段專案架構 → 0.3 Docker PostgreSQL / Redis / DBeaver / API 工具
+- **階段零**：0.1 SDK 與編輯器設定 → 0.2 建立 `.sln` 多階段專案架構 → 0.3 Docker PostgreSQL / Redis / DBeaver / API 工具 → 0.4 Web API 專案檔案結構導覽（認識每個檔案與資料夾）
 - **階段一** (`Stage1_Lesson` / `Homework`)：1.1 現代 C# 語法 → 1.2 C# OOP 與 SOLID (SRP/DIP) → 1.3 Program.cs 與設定讀取 → 1.4 DI 三種生命週期 → 1.5 RESTful API、DTO 驗證、Swagger、全局例外 Middleware
 - **階段二** (`Stage2_Lesson` / `Homework`)：2.1 關聯式資料表設計 → 2.2 EF Core CRUD、Migration、AsNoTracking 與防 N+1 → 2.3 Transaction、Index 與 EXPLAIN
 - **階段三** (`Stage3_Lesson` / `Homework`)：3.1 密碼雜湊、JWT (Access/Refresh) 與角色權限 → 3.2 CORS 與 API 安全防護 → 3.3 IHttpClientFactory、Timeout 與基本重試
