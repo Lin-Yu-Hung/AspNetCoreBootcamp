@@ -1,0 +1,6 @@
+@Stage5_Lesson_HostAddress = http://localhost:5099
+
+GET {{Stage5_Lesson_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

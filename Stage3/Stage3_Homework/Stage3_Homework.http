@@ -1,0 +1,6 @@
+@Stage3_Homework_HostAddress = http://localhost:5165
+
+GET {{Stage3_Homework_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###

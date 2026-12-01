@@ -1,0 +1,6 @@
+@Stage5_FinalProject_HostAddress = http://localhost:5158
+
+GET {{Stage5_FinalProject_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
