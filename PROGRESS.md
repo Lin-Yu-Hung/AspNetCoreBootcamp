@@ -6,6 +6,10 @@
 - **作業系統與終端機**：Windows（原生 PowerShell）
 - **開發工具**：VS Code + C# Dev Kit（自動補全已驗證正常）
 - **專案根目錄**：`D:\AspNetCoreBootcamp`
+- **本機 Docker 容器（0.3 建立）**：
+  - `bootcamp-postgres`：`postgres:16-alpine`，`localhost:5432`，DB `bootcamp_db`，帳號 `bootcamp` / 密碼 `bootcamp123`，Volume `bootcamp-pg-data`
+  - `bootcamp-redis`：`redis:7-alpine`，`localhost:6379`，Volume `bootcamp-redis-data`
+- **其他工具**：DBeaver Community、VS Code REST Client 擴充套件
 - **已安裝工具版本**：
   - `.NET SDK`：`8.0.428`（已透過 `global.json` 鎖定 `.NET 8` + `latestFeature`）
   - `Docker`：`29.7.2`
@@ -15,8 +19,8 @@
 - **階段零：開發環境與多階段專案架構建置**
   - [x] `0.1` 安裝 .NET SDK、確認編輯器設定（已通過驗收 ✅）
   - [x] `0.2` 一次建好完整學習 Workspace（`.sln`）（已通過驗收 ✅）
-  - [ ] `0.3` Docker PostgreSQL / Redis、DBeaver 與 API 測試工具 ← **目前進行中**
-  - [ ] `0.4` Web API 專案檔案結構導覽（認識每個檔案與資料夾）
+  - [x] `0.3` Docker PostgreSQL / Redis、DBeaver 與 API 測試工具（已通過驗收 ✅）
+  - [ ] `0.4` Web API 專案檔案結構導覽（認識每個檔案與資料夾）← **下一節**
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
   - [ ] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）
   - [ ] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）
@@ -46,6 +50,8 @@
 - **已紮實掌握**：
   - `0.1`：`.NET SDK` vs `.NET Runtime`（含 Framework-dependent 部署觀念）、`global.json`、`.csproj` 結構、`bin/` & `obj/` 忽略原則、`using` 匯入機制與字串內插 `$"..."`。
   - `0.2`：`.sln` 總方案檔與 `.csproj` 專案檔關係、`dotnet new webapi --use-controllers`、`dotnet sln add / list / remove`、`dotnet build` vs `dotnet run --project`。
+  - `0.3`：Docker Image / Container / Port 對應 / Volume 觀念、`docker run` 參數（`-d`、`--name`、`-e`、`-p 外:內`、`-v`、`--restart unless-stopped`）、`docker ps` / `logs` / `stop` / `start` / `rm` / `exec -it`、DBeaver 連線 PostgreSQL、`redis-cli` 的 `PING` / `SET` / `GET`、Swagger 與 REST Client `.http` 檔。
+    - ⚠️ 盲點（已補考通過）：一開始把 `-p` 方向理解反了（以為是把本機 port 開放給 Docker），經 Vite proxy 類比與「外:內＝門牌:房間」釐清；後續遇到 port 設定時可順手再確認。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
