@@ -45,3 +45,37 @@
 ### 💬 課堂 Q&A 精華
 - **Q1：為什麼在根目錄（`D:\AspNetCoreBootcamp`）直接執行 `dotnet run` 會跑不起來，但 `dotnet build` 卻可以？**
   - **A**：`dotnet build` 認得 `.sln`（一次編譯全部子專案很合理）；但 **`dotnet run` 只認 `.csproj`，不認 `.sln`**，因為根目錄底下有多個 Web API，系統不知道你要啟動哪一個。解法：(1) 在根目錄加 `--project` 指名，例如 `dotnet run --project Stage1/Stage1_Lesson`；或 (2) 先 `cd` 進特定子專案資料夾再執行 `dotnet run`。
+
+---
+
+## 階段零：0.3 Docker PostgreSQL / Redis、DBeaver 與 API 測試工具
+
+### 📌 核心重點與前端對照
+- **Docker 四個核心名詞**：
+  - **Image（映像檔）** ＝ npm 套件／`dist/`：唯讀範本。Tag 如 `postgres:16-alpine`，實務上不用 `latest`（像 `package.json` 不寫 `"*"`）。
+  - **Container（容器）** ＝ `npm run dev` 跑起來的程序：由 Image 啟動的執行實體，一個 Image 可起多個容器（像 class 可 `new` 多個物件）。
+  - **Port 對應 `-p 外:內`** ＝ Vite proxy：左邊是 Windows 上開的「大門門牌」，右邊是容器內服務的「房間號碼」。DBeaver、瀏覽器、dotnet 程式都在 Windows 上，**一律連左邊的 port**。
+  - **Volume（資料卷）** ＝ `localStorage`：屬於 Docker Engine（瀏覽器），不屬於容器（分頁）。
+- **`docker run` 參數**：`-d` 背景執行、`--name` 命名、`-e KEY=VALUE` 環境變數（像 `.env`）、`-p 外:內`、`-v 資料卷名:容器內路徑`、`--restart unless-stopped` Docker 重開時自動啟動，最後一個參數是 Image。
+- **PowerShell 換行用反引號 `` ` ``**（bash 是 `\`），反引號後面不能有空白。
+- **常用維運指令**：`docker ps`（＝`docker container ls`）、`docker ps -a`、`docker logs`、`docker stop / start`、`docker rm`、`docker volume ls`、`docker exec -it 容器名 指令`。
+- **看懂 Usage**：`docker exec [OPTIONS] CONTAINER COMMAND [ARG...]`，`[ ]` 可省略，其餘必填（像 TS 選填參數 `?`）。
+- **`docker ps` 的 `0.0.0.0:6380->6379/tcp`**：箭頭方向與 `-p 6380:6379` 順序一致，外 → 內。
+- **資料生命週期**：
+  - 有掛具名 Volume：容器 `stop` / `start` / `rm` 都不會掉資料；只有 `docker volume rm`、`docker volume prune`、Docker Desktop 清除資料／重置／解除安裝才會不見。
+  - 沒掛 Volume：`stop` → `start` 資料還在（分頁切到背景）；`rm` 後資料消失（關閉分頁）。
+- **本課程服務規格**：
+  - PostgreSQL：`postgres:16-alpine`、port `5432`、資料路徑 `/var/lib/postgresql/data`、必填 `POSTGRES_PASSWORD`，可選 `POSTGRES_USER`、`POSTGRES_DB`。
+  - Redis：`redis:7-alpine`、port `6379`、資料路徑 `/data`。
+- **Redis 基本指令**（`redis-cli` 內）：`PING` → `PONG`、`SET key value`（＝`localStorage.setItem`）、`GET key`（不存在回 `(nil)`）、`exit`。指令不分大小寫，**Key 分大小寫**；Key 慣例用冒號分層，如 `bootcamp:hello`。
+- **API 測試工具**：
+  - **Swagger UI**：`http://localhost:5228/swagger` → Try it out → Execute。
+  - **REST Client（`.http` 檔）**：`@變數 = 值` 宣告、`{{變數}}` 使用、`###` 分隔請求，可進 Git 與團隊共用。
+
+### 💬 課堂 Q&A 精華
+- **Q1：`-p 5433:5432` 是把本機的 5432 開放給 Docker 用嗎？為什麼 DBeaver 要填 5433？**
+  - **A**：方向相反。`-p` ＝ `--publish`，是在 Windows 上開一扇門（5433）通往容器內的 5432。DBeaver 跑在 Windows，只看得到外面的門，所以填 5433。若填 5432，會連到同事電腦上原本的 Windows 版 Postgres。
+- **Q2：實務上資料庫常常會在不同地方嗎？**
+  - **A**：很常見：本機 Docker、本機直裝、測試伺服器、雲端（AWS RDS / Azure Database）。決定連到哪一台的永遠是連線資訊的 Host + Port。本機已有的資料庫不是「不用管」，而是要「避開」它佔用的 port。
+- **Q3：Volume 放在哪一層？刪掉什麼它才會不見？**
+  - **A**：Volume 由 Docker Engine 管理，和 Images、Containers 同層但互相獨立，容器只是用 `-v` 把它掛進來（像插隨身碟）。Windows 的 Docker Desktop 實際存在背後的 WSL2 虛擬機中，可用 `docker volume inspect 名稱` 看 `Mountpoint`。刪容器不會刪具名 Volume，只有 `docker volume rm`、`docker volume prune`、Docker Desktop 清除資料／重置／解除安裝才會不見。
