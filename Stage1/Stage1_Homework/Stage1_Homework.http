@@ -1,4 +1,4 @@
-@Stage1_Homework_HostAddress = http://localhost:5277
+@Stage1_Homework_HostAddress = http://localhost:5100
 
 GET {{Stage1_Homework_HostAddress}}/weatherforecast/
 Accept: application/json
