@@ -20,9 +20,9 @@
   - [x] `0.1` 安裝 .NET SDK、確認編輯器設定（已通過驗收 ✅）
   - [x] `0.2` 一次建好完整學習 Workspace（`.sln`）（已通過驗收 ✅）
   - [x] `0.3` Docker PostgreSQL / Redis、DBeaver 與 API 測試工具（已通過驗收 ✅）
-  - [ ] `0.4` Web API 專案檔案結構導覽（認識每個檔案與資料夾）← **下一節**
+  - [x] `0.4` Web API 專案檔案結構導覽（認識每個檔案與資料夾）（已通過驗收 ✅）
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
-  - [ ] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）
+  - [ ] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）← **下一節**
   - [ ] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）
   - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數
   - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱
@@ -52,6 +52,8 @@
   - `0.2`：`.sln` 總方案檔與 `.csproj` 專案檔關係、`dotnet new webapi --use-controllers`、`dotnet sln add / list / remove`、`dotnet build` vs `dotnet run --project`。
   - `0.3`：Docker Image / Container / Port 對應 / Volume 觀念、`docker run` 參數（`-d`、`--name`、`-e`、`-p 外:內`、`-v`、`--restart unless-stopped`）、`docker ps` / `logs` / `stop` / `start` / `rm` / `exec -it`、DBeaver 連線 PostgreSQL、`redis-cli` 的 `PING` / `SET` / `GET`、Swagger 與 REST Client `.http` 檔。
     - ⚠️ 盲點（已補考通過）：一開始把 `-p` 方向理解反了（以為是把本機 port 開放給 Docker），經 Vite proxy 類比與「外:內＝門牌:房間」釐清；後續遇到 port 設定時可順手再確認。
+  - `0.4`：Web API 範本各檔案用途（`.csproj` / `Program.cs` / `launchSettings.json` / `appsettings*.json` / Controller / Model / `.http`）、`Program.cs` 以 `Build()` 分「註冊服務」與「組裝管線」、`ASPNETCORE_ENVIRONMENT` → `appsettings.{環境}.json` 疊加覆蓋、Log 等級門檻、Attribute ＝ Decorator、`[Route("[controller]")]`、建構式注入、JSON 自動 camelCase、`Random.Shared.Next` 上限不含。
+    - ⚠️ 盲點（已補考通過）：(1) 作業出現兩個 Off-by-one 邊界 Bug（`> 30` 應為 `>= 30`、`Next(0, 100)` 應為 `Next(0, 101)`），已自行修正；(2) 驗收第一次未答到核心：誤以為 `--launch-profile` 名稱決定環境、以為上線要改 `launchSettings.json`。已釐清「真正決定環境的是 `ASPNETCORE_ENVIRONMENT`；`launchSettings.json` 只在本機 `dotnet run` 有效、不會被部署；沒設定時預設 Production」。`1.3` 講設定讀取時可再呼應一次。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。

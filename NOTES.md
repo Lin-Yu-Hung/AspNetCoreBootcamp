@@ -79,3 +79,55 @@
   - **A**：很常見：本機 Docker、本機直裝、測試伺服器、雲端（AWS RDS / Azure Database）。決定連到哪一台的永遠是連線資訊的 Host + Port。本機已有的資料庫不是「不用管」，而是要「避開」它佔用的 port。
 - **Q3：Volume 放在哪一層？刪掉什麼它才會不見？**
   - **A**：Volume 由 Docker Engine 管理，和 Images、Containers 同層但互相獨立，容器只是用 `-v` 把它掛進來（像插隨身碟）。Windows 的 Docker Desktop 實際存在背後的 WSL2 虛擬機中，可用 `docker volume inspect 名稱` 看 `Mountpoint`。刪容器不會刪具名 Volume，只有 `docker volume rm`、`docker volume prune`、Docker Desktop 清除資料／重置／解除安裝才會不見。
+
+---
+
+## 階段零：0.4 Web API 專案檔案結構導覽
+
+### 📌 核心重點與前端對照
+- **檔案對照表**：
+  - **`.csproj`** ＝ `package.json`：目標框架與 NuGet 套件（`Sdk="Microsoft.NET.Sdk.Web"` 表示 Web 專案）。
+  - **`Program.cs`** ＝ `main.ts`（`bootstrapApplication` / `createApp().use().mount()`）：程式進入點。
+  - **`appsettings.json`** ＝ `.env`；**`appsettings.Development.json`** ＝ `.env.development`。
+  - **`Properties/launchSettings.json`** ＝ `angular.json` 的 `serve` / `vite.config` 的 `server`：本機啟動參數（port、環境變數、自動開瀏覽器）。
+  - **`Controllers/`** ＝ Express router；**Model（`WeatherForecast.cs`）** ＝ TS `interface` / class。
+  - **`.http`** ＝ Postman Collection。
+- **`Program.cs` 兩大段，以 `builder.Build()` 為分界**：
+  - `Build()` 之前：`builder.Services.AddXxx()` **註冊服務**（＝ Angular `providers`）。
+  - `Build()` 之後：`app.UseXxx()` / `app.MapXxx()` **組裝請求管線**（＝ HTTP Interceptor 鏈 / Express `app.use`），**順序有意義**。
+  - 口訣：**`Build()` 之前放「有什麼」，之後排「怎麼走」**。
+  - `if (app.Environment.IsDevelopment())` 只在開發環境開 Swagger，正式環境不公開 API 文件。
+- **環境與設定檔讀取規則**：
+  1. 讀 `ASPNETCORE_ENVIRONMENT` 的值（**沒設定 → 預設 `Production`**）。
+  2. 先讀 `appsettings.json`，再讀 `appsettings.{值}.json`，**相同 key 後者覆蓋、不同 key 都保留**；檔案不存在就跳過不報錯。
+  3. 對照 Vite：`vite --mode staging` → 讀 `.env` 再讀 `.env.staging`。
+- **`launchSettings.json` 只在本機開發有效**：只有 `dotnet run` / Visual Studio 會讀；`dotnet publish` 不會打包它，正式環境（`dotnet xxx.dll`、Docker）完全不讀。
+  - `--launch-profile http` 的 `http` 只是 profile 名稱，真正決定環境的是 profile 內的 `ASPNETCORE_ENVIRONMENT`。
+  - 正式環境的環境變數由「部署設定」提供：不設定（預設 Production）、Docker `-e` / `docker-compose.yml` 的 `environment`、雲端平台後台設定。
+- **Log 等級**：`Trace < Debug < Information < Warning < Error < Critical`，`LogLevel:Default` 是門檻，低於門檻不輸出。
+- **Controller 解剖**：
+  - `[ApiController]`、`[Route]`、`[HttpGet]` 是 **Attribute** ＝ Angular **Decorator**。
+  - `[Route("[controller]")]`：類別名去掉 `Controller` 字尾 → `/WeatherForecast`（不分大小寫）。
+  - 建構式注入 `ILogger<T>` ＝ Angular `constructor(private logger: ...)`；私有欄位慣例 `_logger`。
+  - 回傳物件自動序列化為 JSON，屬性名自動轉 **camelCase**（`TemperatureC` → `temperatureC`）。
+- **Model 語法**：`{ get; set; }` 可讀寫屬性；`=> 運算式` 唯讀計算屬性（＝ TS `get`）；`string?` ＝ `string | null`；`bool` ＝ `boolean`。
+- **`Random.Shared.Next(min, max)`**：包含 `min`、**不包含 `max`**。要 0～100（含 100）須寫 `Next(0, 101)`。
+- **邊界值（Off-by-one）意識**：規格出現「以上／以下／到／包含」時先確認邊界，測試時特地拿邊界值（例如 30、100）來驗。
+
+### 💬 課堂 Q&A 精華
+- **Q1：環境切到 `Production` 後為什麼 `/swagger` 是 404，`/weatherforecast` 卻正常？**
+  - **A**：`IsDevelopment()` 為 false，`UseSwagger()` / `UseSwaggerUI()` 沒有被掛上管線；`MapControllers()` 不在 if 裡，照常運作。啟動訊息的 `Hosting environment:` 可用來確認目前環境。
+- **Q2：改的是 `appsettings.Development.json`，為什麼 log 會受影響？是只讀 Development 那份嗎？**
+  - **A**：兩份都讀。先讀 `appsettings.json`（`Information`），再讀 `appsettings.Development.json`（`Warning`）覆蓋同名 key，最終門檻是 `Warning`，所以 `LogInformation` 被過濾。
+- **Q3：同事把連線字串只寫在 `appsettings.Development.json`，部署到 Production 就找不到，為什麼？**
+  - **A**：Production 環境只讀 `appsettings.json` + `appsettings.Production.json`，Development 那份根本不會被讀。所有環境都需要的設定要放在共用檔或對應環境的檔案（正式環境密碼實務上多用環境變數注入）。對照：`VITE_` 變數只寫在 `.env.development`，`npm run build` 後會是 `undefined`。
+- **Q4：`--launch-profile http` 是用來決定環境的嗎？上線要用 `--launch-profile production`？**
+  - **A**：不是。`http` 只是 profile 名字，裡面的 `ASPNETCORE_ENVIRONMENT` 才決定環境；而且正式環境不會讀 `launchSettings.json`，`--launch-profile` 派不上用場。對照：`npm run dev` 的 `dev` 只是 script 名稱。
+- **Q5：Production 環境會自動找 `appsettings.Production.json`，還是看 `ASPNETCORE_ENVIRONMENT`？**
+  - **A**：同一件事的前後兩步：用 `ASPNETCORE_ENVIRONMENT` 的值組出檔名 `appsettings.{值}.json`。取什麼名字就找什麼檔，找不到就跳過。
+- **Q6：上線時要把 `launchSettings.json` 改成 Production 嗎？還是寫在指令裡？**
+  - **A**：都不用。`launchSettings.json` 永遠保持 Development，因為它不會被部署。正式環境的環境變數寫在「部署設定」裡：不設定（預設 Production）、`docker-compose.yml` 的 `environment`、雲端平台後台。指令裡臨時用 `$env:ASPNETCORE_ENVIRONMENT = "Staging"` 只適合臨時測試。
+- **Q7：教過把自己的 API 放進 Docker 跑了嗎？**
+  - **A**：還沒。`0.3` 是用 Docker 跑別人做好的 Image（PostgreSQL、Redis）；把自己的 API 打包成 Image（Dockerfile、`docker-compose.yml`）在 `4.3`。
+- **Q8：VS Code `Shift + Alt + F` 沒反應？**
+  - **A**：學員已自訂排版快捷鍵為 `Ctrl + Shift + A`。若 `.cs` 檔無法排版，右鍵 → Format Document With... → Configure Default Formatter → 選 C#（只影響 C# 檔，前端仍用 Prettier）。注意 C# 排版不會合併連續空白行。
