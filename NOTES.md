@@ -131,3 +131,46 @@
   - **A**：還沒。`0.3` 是用 Docker 跑別人做好的 Image（PostgreSQL、Redis）；把自己的 API 打包成 Image（Dockerfile、`docker-compose.yml`）在 `4.3`。
 - **Q8：VS Code `Shift + Alt + F` 沒反應？**
   - **A**：學員已自訂排版快捷鍵為 `Ctrl + Shift + A`。若 `.cs` 檔無法排版，右鍵 → Format Document With... → Configure Default Formatter → 選 C#（只影響 C# 檔，前端仍用 Prettier）。注意 C# 排版不會合併連續空白行。
+
+---
+
+## 階段一：1.1 現代 C# 必備語法（record、Nullable、LINQ、async/await）
+
+### 📌 核心重點與前端對照
+- **Lambda `=>`** ＝ TS 箭頭函式；**`List<T>`** ＝ `Array<T>`（可增減的動態陣列，`.Count` 屬性取長度）。
+- **record**（DTO 首選）：
+  - `public record RoomDto(int Id, string Name, int Capacity, string? Description);` 位置式寫法，參數自動成為**唯讀屬性**（＝ TS `readonly` type）。
+  - **值相等**：欄位全部相同 → `a == b` 為 `true`（class 與 JS 物件比的是參考）。
+  - **`with`** ＝ `{ ...a, capacity: 30 }`：複製出新物件，原物件不變（immutable，＝ NgRx/Redux 觀念）。
+  - 自動產生好讀的 `ToString()`：`RoomDto { Id = 1, Name = ... }`。
+  - 慣例：**DTO 用 record，有行為／狀態會變的用 class**（EF Core Entity 用 class）。
+- **Nullable**（`<Nullable>enable</Nullable>` ＝ `strictNullChecks`）：
+  - `string?` ＝ `string | null`；`?.`、`??` 用法同 TS；C# 沒有 `undefined`。
+  - 差別：C# 的 null 警告**只是警告**，執行時碰到 null 會丟 `NullReferenceException`，**不要忽略警告**；`!` 只是消除警告，盡量別用。
+  - **Guard Clause**：`if (x == null) return ...;` 先擋掉，後面程式就不用再寫 `?.`。
+- **LINQ** ＝ Array 方法串接：`Where`＝`filter`、`Select`＝`map`、`OrderBy/OrderByDescending`＝`sort`、`FirstOrDefault`＝`find`（找不到回傳 **null**，型別要寫 `T?`）、`Any`＝`some`、`Count(條件)`、`Sum`＝`reduce` 加總、`ToList()` 取得結果。
+  - **延遲執行**：`Where/Select/OrderBy` 只是組好流程，要到 `ToList()/Count()/FirstOrDefault()` 等「拿結果」的方法才真正執行（＝ RxJS `pipe` 要 `subscribe` 才跑）。2.2 EF Core 中，`ToList()` 那一刻才會送 SQL。
+- **async/await**：`Task<T>` ＝ `Promise<T>`、`Task` ＝ `Promise<void>`、`Task.Delay` ＝ `setTimeout` 包 Promise、`Task.WhenAll` ＝ `Promise.all`（結果順序與傳入順序相同）。
+  - 後端用 async 是為了**不讓 thread 乾等**，同一台機器能服務更多請求（前端用 async 是為了不卡 UI）。
+  - 規範：方法名稱加 `Async` 結尾；**不要用 `.Result` / `.Wait()`**（卡住 thread、可能死結）；**不要寫 `async void`**；一路 async 到底。
+  - 互不依賴的查詢先啟動拿到 Task，再一起 `await Task.WhenAll(...)`，總時間 ≈ 最慢的那個。
+- **Controller 參數來源**：
+  - 路由參數 `[HttpGet("{id}/note")]` ＋ `int id` ＝ Angular 路由 `:id`，**是網址必要的一部分，不能省略**。
+  - 沒出現在路由中的簡單型別參數會自動從 query string 取值（＝ `queryParams`）；`string? category` 表示可以不帶；`int amount = 0` 是參數預設值。
+  - 慣例：**指定「哪一筆」放路由（id），調整操作內容／可選篩選放 query**。
+  - `[HttpGet("summary")]` 會接在 Controller 的 `[Route]` 後面；**開頭加 `/`（`"/summary"`）會變成從網站根目錄算的絕對路由**。
+- **條件運算優先順序**：`&&` 比 `||` 先算（JS 也一樣）。可選篩選要這樣寫：
+  `.Where(e => (category == null || e.Category == category) && e.Stock > 0)`
+  → 「① 可選條件用 `||` 包成一組」**而且**「② 必要條件」。`&&`、`||` 混用時一律加括號。
+- **測試資料要能踩到每個條件分支**（例如一定要有庫存 0 的資料），不然寫錯也看不出來。
+- **C# 命名慣例**：類別／方法／屬性用 PascalCase；區域變數／參數用 camelCase；private 欄位用 `_camelCase`；不要自創縮寫（`Eqp` → `Equipment`）。
+
+### 💬 課堂 Q&A 精華（作業 Code Review 與驗收）
+- **Q1：`available/{category}` 為什麼不帶分類就 404？**
+  - **A**：放在路由裡的參數是網址必要的一部分，不帶就對不到任何 API。可省略的篩選條件要用查詢參數，並把型別宣告成 `string?`。
+- **Q2：`category == null || (e.Category == category && e.Stock > 0)` 加了括號，為什麼庫存 0 的設備還會出現？**
+  - **A**：括號包住的是本來就會先算的 `&&` 段，邏輯沒變。不帶分類時 `||` 左邊為 true，右邊整段（包含 `Stock > 0`）被跳過。括號應該包住 `||` 那一段：`(category == null || e.Category == category) && e.Stock > 0`。
+- **Q3（驗收）：`RoomDto room = GetRoomsAsync().Result.FirstOrDefault(...); return room.Name;` 有什麼問題？**
+  - **A**：(1) `.Result` 會卡住 thread，應改成 `public async Task<string> GetRoomNameAsync(int id)` 並使用 `await`（`async` 是關鍵字，回傳型別要一起改成 `Task<string>`）；(2) `FirstOrDefault` 可能回傳 null，型別應寫 `RoomDto?`，並先判斷 null 再存取 `.Name`。
+- **Q4（驗收）：`list.Where(x => x > 1)` 之後再 `list.Add(4)`，`query.Count()` 是多少？加了 `.ToList()` 呢？**
+  - **A**：沒有 `ToList()` 時是 **3**：`Where` 是延遲執行，`Count()` 時才去掃 list，這時 4 已經加進去了。有 `ToList()` 時是 **2**：建立 query 的當下就執行並存成新的 List（快照），之後原 list 再怎麼改都不受影響。

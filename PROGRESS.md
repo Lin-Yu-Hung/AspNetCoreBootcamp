@@ -22,8 +22,8 @@
   - [x] `0.3` Docker PostgreSQL / Redis、DBeaver 與 API 測試工具（已通過驗收 ✅）
   - [x] `0.4` Web API 專案檔案結構導覽（認識每個檔案與資料夾）（已通過驗收 ✅）
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
-  - [ ] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）← **下一節**
-  - [ ] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）
+  - [x] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）（已通過驗收 ✅）
+  - [ ] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）← **下一節**
   - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數
   - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱
   - [ ] `1.5` RESTful API、DTO 驗證、Swagger 與全局例外 Middleware
@@ -54,6 +54,8 @@
     - ⚠️ 盲點（已補考通過）：一開始把 `-p` 方向理解反了（以為是把本機 port 開放給 Docker），經 Vite proxy 類比與「外:內＝門牌:房間」釐清；後續遇到 port 設定時可順手再確認。
   - `0.4`：Web API 範本各檔案用途（`.csproj` / `Program.cs` / `launchSettings.json` / `appsettings*.json` / Controller / Model / `.http`）、`Program.cs` 以 `Build()` 分「註冊服務」與「組裝管線」、`ASPNETCORE_ENVIRONMENT` → `appsettings.{環境}.json` 疊加覆蓋、Log 等級門檻、Attribute ＝ Decorator、`[Route("[controller]")]`、建構式注入、JSON 自動 camelCase、`Random.Shared.Next` 上限不含。
     - ⚠️ 盲點（已補考通過）：(1) 作業出現兩個 Off-by-one 邊界 Bug（`> 30` 應為 `>= 30`、`Next(0, 100)` 應為 `Next(0, 101)`），已自行修正；(2) 驗收第一次未答到核心：誤以為 `--launch-profile` 名稱決定環境、以為上線要改 `launchSettings.json`。已釐清「真正決定環境的是 `ASPNETCORE_ENVIRONMENT`；`launchSettings.json` 只在本機 `dotnet run` 有效、不會被部署；沒設定時預設 Production」。`1.3` 講設定讀取時可再呼應一次。
+  - `1.1`：Lambda `=>` 與 `List<T>`、位置式 `record`（唯讀、值相等、`with`、自動 `ToString()`）、Nullable（`?`、`?.`、`??`、不濫用 `!`、Guard Clause 先擋 null）、LINQ（`Where/Select/OrderBy/FirstOrDefault/Count/Sum/Any/ToList`，延遲執行 ＝ RxJS cold Observable）、`async Task<T>`、`Async` 命名、`Task.WhenAll` ＝ `Promise.all`、路由參數 `{id}` vs 查詢參數、參數預設值。
+    - ⚠️ 盲點（已修正）：(1) 一開始把「可省略的篩選條件」寫成路由參數（`available/{category}`），且 `[HttpGet("/summary")]` 開頭多了 `/` 變成絕對路由；(2) `&&` 優先於 `||` 的 Bug 改了兩次才對（第一次括號加在本來就先算的 `&&` 段），已用「① 可選條件 `||` 包一組，② 必要條件用 `&&` 接在外面」釐清；(3) 測試資料一開始沒涵蓋庫存 0 的分支；(4) 區域變數曾用 PascalCase。驗收題對延遲執行的「為什麼」說明較簡略，2.2 EF Core 講 `ToList()` 觸發 SQL 時再呼應一次。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
