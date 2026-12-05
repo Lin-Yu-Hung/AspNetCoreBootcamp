@@ -11,7 +11,7 @@
   - `bootcamp-redis`：`redis:7-alpine`，`localhost:6379`，Volume `bootcamp-redis-data`
 - **其他工具**：DBeaver Community、VS Code REST Client 擴充套件
 - **已安裝工具版本**：
-  - `.NET SDK`：`8.0.428`（已透過 `global.json` 鎖定 `.NET 8` + `latestFeature`）
+  - `.NET SDK`：已安裝 `8.0.428` 與 `10.0.400`；`global.json` 改為 `10.0.400` + `latestFeature`（使用 .NET 10 SDK 建置），各專案 `TargetFramework` 仍為 `net8.0`（執行於 .NET 8 Runtime）
   - `Docker`：`29.7.2`
   - `Node.js`：`v24.19.0`
 
