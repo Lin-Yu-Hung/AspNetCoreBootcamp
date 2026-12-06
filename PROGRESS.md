@@ -24,27 +24,28 @@
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
   - [x] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）（已通過驗收 ✅）
   - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
-  - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數 ← **下一節**
-  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱
-  - [ ] `1.5` RESTful API、DTO 驗證、Swagger 與全局例外 Middleware
+  - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）← **下一節**
+  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）
+  - [ ] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
-  - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique）
+  - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）
   - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1
   - [ ] `2.3` Transaction 交易一致性、Index 索引與 EXPLAIN
+  - [ ] `2.4` 併發控制與防超賣（Race Condition、條件式原子 UPDATE、樂觀鎖 `xmin`、`FOR UPDATE` 概念、`Task.WhenAll` 併發壓測）
 - **階段三：登入授權與外部服務串接**（`Stage3_Lesson` / `Stage3_Homework`）
   - [ ] `3.1` 密碼雜湊、JWT（Access / Refresh Token）與角色權限
-  - [ ] `3.2` CORS 白名單設定與基本 API 安全防護
-  - [ ] `3.3` IHttpClientFactory、Timeout 與基本重試
+  - [ ] `3.2` CORS 白名單、基本 API 安全防護與 Rate Limiting 防刷
+  - [ ] `3.3` IHttpClientFactory、Timeout 與基本重試（模擬金流 API）
 - **階段四：快取、背景排程與容器啟動**（`Stage4_Lesson` / `Stage4_Homework`）
-  - [ ] `4.1` Redis Cache-Aside、TTL 與資料異動清除快取
-  - [ ] `4.2` BackgroundService 定時背景任務
+  - [ ] `4.1` Redis Cache-Aside、TTL、資料異動清除快取（＋ `INCR`/`DECR` 原子計數概念）
+  - [ ] `4.2` BackgroundService 定時背景任務（逾時未付款自動釋票）
   - [ ] `4.3` Dockerfile 與 docker-compose.yml
-- **階段五：實戰作品《場地／設備預約審核系統》**（`Stage5_FinalProject`）
-  - [ ] `5.1` 接收現成前端與 API 規格、建立 4 張核心表與時段複合索引
-  - [ ] `5.2` 註冊登入、場地／設備 CRUD（OOP 分層、分頁篩選、Redis 快取）
-  - [ ] `5.3` 預約申請（Transaction 防撞期）、審核與 AuditLogs
-  - [ ] `5.4` BackgroundService 逾時清理與多型通知服務
-  - [ ] `5.5` CORS、Docker Compose 全功能聯調與面試級 README.md
+- **階段五：實戰作品《演唱會搶票系統》**（1.2 後改選，原為《場地／設備預約審核系統》）（`Stage5_FinalProject`）
+  - [ ] `5.1` 接收現成前端與 API 規格、建立核心表（Users／Events／TicketZones／Orders／OrderLogs）與複合索引
+  - [ ] `5.2` 註冊登入與角色、活動／票區 CRUD（OOP 分層、分頁篩選、Redis 快取）
+  - [ ] `5.3` 搶票下單：Transaction ＋ 原子扣庫存防超賣、每人限購、防重複下單、OrderLogs、併發壓測
+  - [ ] `5.4` 模擬付款（HttpClient ＋ 重試）、BackgroundService 逾時釋票回補庫存、多型通知服務
+  - [ ] `5.5` Rate Limiting、CORS、Docker Compose 全功能聯調與面試級 README.md
 
 ## 3. 學習筆記與教練備忘
 - **已紮實掌握**：

@@ -5,7 +5,7 @@
 - **學員背景**：3 年經驗前端工程師，熟悉 TypeScript、Angular、Vue 3、RxJS、依賴注入（DI）與 RESTful API 串接。
 - **職涯目標**：長期想走**全端工程師**（優先鎖定 .NET + Angular 類型職缺）；但本課程**只專注後端**，不額外教前端（前端知識僅用於概念對照，階段五前端程式碼仍由教練直接提供）。適時帶出「全端／後端面試常被問的角度」，並在階段五 README 強調前後端整合經驗。
 - **開發環境**：Windows（原生 PowerShell）＋ VS Code（搭配 C# Dev Kit），專案路徑：`D:\AspNetCoreBootcamp`。
-- **核心目標**：務實入門 ASP.NET Core 後端開發，足以應付日常開發需求，並完成實戰作品《場地／設備預約審核系統》。
+- **核心目標**：務實入門 ASP.NET Core 後端開發，足以應付日常開發需求，並完成實戰作品《演唱會搶票系統》（1.2 後由學員改選，原為《場地／設備預約審核系統》）。核心挑戰是「高併發下不超賣」，各階段教材要為這個目標鋪路（見下方「搶票系統鋪陳」）。
 - **架構邊界**：禁止引入過度抽象架構（如 Clean Architecture、CQRS、MediatR），跳過進階可觀測性與大型測試框架，專注於「跑得通、資料對、寫得清楚、好維護、會除錯」。
 
 ## 核心教學原則（嚴格遵守）
@@ -33,8 +33,13 @@
 
 ## 完整學習地圖進度順序
 - **階段零**：0.1 SDK 與編輯器設定 → 0.2 建立 `.sln` 多階段專案架構 → 0.3 Docker PostgreSQL / Redis / DBeaver / API 工具 → 0.4 Web API 專案檔案結構導覽（認識每個檔案與資料夾）
-- **階段一** (`Stage1_Lesson` / `Homework`)：1.1 現代 C# 語法 → 1.2 C# OOP 與 SOLID (SRP/DIP) → 1.3 Program.cs 與設定讀取 → 1.4 DI 三種生命週期 → 1.5 RESTful API、DTO 驗證、Swagger、全局例外 Middleware
-- **階段二** (`Stage2_Lesson` / `Homework`)：2.1 關聯式資料表設計 → 2.2 EF Core CRUD、Migration、AsNoTracking 與防 N+1 → 2.3 Transaction、Index 與 EXPLAIN
-- **階段三** (`Stage3_Lesson` / `Homework`)：3.1 密碼雜湊、JWT (Access/Refresh) 與角色權限 → 3.2 CORS 與 API 安全防護 → 3.3 IHttpClientFactory、Timeout 與基本重試
-- **階段四** (`Stage4_Lesson` / `Homework`)：4.1 Redis Cache-Aside、TTL 與失效清除 → 4.2 BackgroundService 定時排程 → 4.3 Dockerfile 與 docker-compose.yml
-- **階段五** (`Stage5_FinalProject`)：5.1 前端專案接收與 4 張核心表 + 複合索引 → 5.2 註冊登入、資源 CRUD + OOP 分層 + Redis 快取 → 5.3 預約申請 Transaction 防撞期、審核與 AuditLogs → 5.4 BackgroundService 逾時清理與多型通知服務 → 5.5 CORS、Docker Compose 全功能聯調與面試級 README.md
+- **階段一** (`Stage1_Lesson` / `Homework`)：1.1 現代 C# 語法 → 1.2 C# OOP 與 SOLID (SRP/DIP) → 1.3 Program.cs 與設定讀取（搶票參數：每人限購、付款期限寫進 appsettings）→ 1.4 DI 三種生命週期（Singleton 共用狀態的併發陷阱）→ 1.5 RESTful API、DTO 驗證（下單數量 1～4）、Swagger、全局例外 Middleware
+- **階段二** (`Stage2_Lesson` / `Homework`)：2.1 關聯式資料表設計（活動／票區／訂單）→ 2.2 EF Core CRUD、Migration、AsNoTracking 與防 N+1 → 2.3 Transaction、Index 與 EXPLAIN → **2.4 併發控制與防超賣**（Race Condition 重現、條件式原子 UPDATE、EF Core 樂觀鎖 PostgreSQL `xmin`、`SELECT ... FOR UPDATE` 概念、用 `Task.WhenAll` 自製併發壓測驗證不超賣）
+- **階段三** (`Stage3_Lesson` / `Homework`)：3.1 密碼雜湊、JWT (Access/Refresh) 與角色權限 → 3.2 CORS、API 安全防護與 **Rate Limiting 防刷**（.NET 內建 RateLimiter）→ 3.3 IHttpClientFactory、Timeout 與基本重試（呼叫模擬金流 API）
+- **階段四** (`Stage4_Lesson` / `Homework`)：4.1 Redis Cache-Aside、TTL 與失效清除（＋ `INCR`/`DECR` 原子計數概念）→ 4.2 BackgroundService 定時排程（逾時未付款自動釋票）→ 4.3 Dockerfile 與 docker-compose.yml
+- **階段五** (`Stage5_FinalProject`)《演唱會搶票系統》：5.1 前端專案接收、核心表（Users／Events／TicketZones／Orders／OrderLogs）＋ 複合索引 → 5.2 註冊登入與角色（Admin 上架活動）、活動與票區 CRUD ＋ OOP 分層 ＋ 活動列表分頁篩選與 Redis 快取 → 5.3 搶票下單核心：Transaction ＋ 原子扣庫存防超賣、每人限購、防重複下單（Unique 索引）、OrderLogs 稽核、併發壓測證明不超賣 → 5.4 模擬付款（IHttpClientFactory ＋ Timeout／重試）、BackgroundService 逾時取消並回補庫存、多型通知服務（`IEnumerable<INotifier>` 依管道挑選）→ 5.5 Rate Limiting、CORS、Docker Compose 全功能聯調與面試級 README.md（防超賣方案比較、為何不用 MQ 的取捨）
+
+### 搶票系統鋪陳（教學原則）
+- 從 1.3 起，Lesson 範例維持簡單通用情境；**Homework 優先使用搶票相關情境**（活動、票區、訂單、限購），讓階段五是把練過的零件組起來。
+- 範圍：**票區數量制**（每個票區有總量與剩餘量，不做座位圖選位）、每人每場限購、未付款 10 分鐘逾時釋票、模擬金流。選位、排隊系統、Message Queue 只在 README 當延伸與面試話題，不實作（遵守架構邊界）。
+- 每個相關小節都要點出「這在搶票系統的哪裡會用到」，並帶出面試常問角度（超賣怎麼防、樂觀鎖 vs 悲觀鎖、為何快取不能當庫存真相來源）。
