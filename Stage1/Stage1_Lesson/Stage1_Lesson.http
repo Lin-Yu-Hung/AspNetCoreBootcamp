@@ -4,3 +4,11 @@ GET {{Stage1_Lesson_HostAddress}}/weatherforecast/
 Accept: application/json
 
 ###
+### 多型：各場地 5 小時的價錢
+GET {{Stage1_Lesson_HostAddress}}/oopdemo/pricing?hours=5
+
+### 預約（會議室 3 小時）
+GET {{Stage1_Lesson_HostAddress}}/oopdemo/book?roomType=meeting&hours=3&email=amy@test.com
+
+### 預約不存在的場地
+GET {{Stage1_Lesson_HostAddress}}/oopdemo/book?roomType=gym&hours=2&email=amy@test.com

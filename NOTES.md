@@ -174,3 +174,57 @@
   - **A**：(1) `.Result` 會卡住 thread，應改成 `public async Task<string> GetRoomNameAsync(int id)` 並使用 `await`（`async` 是關鍵字，回傳型別要一起改成 `Task<string>`）；(2) `FirstOrDefault` 可能回傳 null，型別應寫 `RoomDto?`，並先判斷 null 再存取 `.Name`。
 - **Q4（驗收）：`list.Where(x => x > 1)` 之後再 `list.Add(4)`，`query.Count()` 是多少？加了 `.ToList()` 呢？**
   - **A**：沒有 `ToList()` 時是 **3**：`Where` 是延遲執行，`Count()` 時才去掃 list，這時 4 已經加進去了。有 `ToList()` 時是 **2**：建立 query 的當下就執行並存成新的 List（快照），之後原 list 再怎麼改都不受影響。
+
+---
+
+## 階段一：1.2 C# OOP 與職場實務設計（interface vs abstract、SOLID SRP／DIP）
+
+### 📌 核心重點與前端對照
+- **TS vs C# interface**：TS 是結構型別（形狀對就算、編譯後消失，所以 Angular 要 `InjectionToken`）；C# 是名目型別（必須明確寫 `: IFoo`、執行時期還在，所以 DI 可以直接拿 interface 當 key）。
+- **class 成員**：
+  - 欄位一律 `private`，命名 `_camelCase`，常搭配 `readonly`（只能在宣告或建構式賦值）。
+  - 對外公開用屬性：`{ get; set; }`；外部只讀用 `{ get; private set; }`。
+  - `public string Label => ...;` 是**唯讀屬性的簡寫**（＝ TS `get label() { return ... }`），每次讀取都會執行一次；`{ get; } = 值` 才是建立時存一次的初始值。
+  - 存取修飾詞：`public`（任何人）、`protected`（自己和子類別）、`private`（只有自己，C# 預設）。
+- **interface**：只定「要有什麼」，不寫怎麼做；命名 `I` 開頭；成員預設公開；一個類別可實作多個。
+- **abstract class**：不能 `new`；`abstract` 成員子類別必須 `override`；一般方法所有子類別共用；**C# 只能單一繼承**，但可「繼承一個類別＋實作多個介面」。
+  - `abstract` 管「**誰負責實作**」，`public`/`protected` 管「**實作好之後誰能讀**」，兩件事互不相干。
+  - `override` 時存取修飾詞要和父類別一樣。
+- **怎麼選**：預設用 interface（要注入、可能換實作、要寫測試替身的服務）；一群子類別有大量共用邏輯、只差數值或步驟時才用 abstract class。兩者也能一起用。
+  - 🎤 面試答法：「interface 定義能力、可以多重實作，適合當 DI 的抽象；abstract class 定義一個家族、可以放共用程式碼，但只能單一繼承。」
+- **多型**：變數型別寫父類別或介面，實際執行的是子類別自己的版本（＝ Angular 只管呼叫各元件的 `ngOnInit()`）。
+- **`decimal`**：金額一律用 `decimal`（`double` 和 JS number 一樣有 `0.1 + 0.2` 誤差），常值要加 `m`（`200m`、`0.9m`）；乘上 `0.9m` 結果會帶小數位（顯示 `900.0`）。
+- **SRP 單一職責**：一個類別只有一個會被修改的理由。Controller 只收參數、回結果；流程放 Service；規則放計價類別；送通知放 Notifier。
+- **DIP 依賴反轉**：依賴介面、不依賴具體類別，由建構式注入。
+  - `builder.Services.AddScoped<介面, 實作>();` ＝ Angular `{ provide: TOKEN, useClass: Impl }`，要寫在 `builder.Build()` 之前。
+  - 容器會**自動把整串依賴組好**（Controller → Service → Notifier）。
+  - 換實作只改 `Program.cs` 一行（改完要重啟，`Program.cs` 只在啟動時執行一次）。
+  - 只有「會碰外部系統」的東西（寄信、DB、第三方 API）才一定要抽介面；純計算規則直接 `new` 也可以。
+- **一檔一類別 ＋ OCP（開放封閉）**：新增管道或設備只要**加新檔案**（加上一行註冊或清單），舊檔案不動。C# 拆檔不需要 import，幾乎沒有成本。
+- **namespace ＝ 專案名稱 ＋ 資料夾路徑**（如 `Stage1_Homework.Services.RentalPricing`）；搬檔改 namespace 後，用到的地方的 `using` 都要跟著改。
+- **交作業前三步**：停掉舊程式（`Ctrl + C`）→ `dotnet build` 0 錯誤 → `dotnet run` 用 Swagger 逐筆對照規格。
+
+### 💬 課堂 Q&A 精華
+- **Q1：`abstract` 已經是給子類別繼承用的，`public abstract string RoomType { get; }` 的 `public` 有什麼意義？**
+  - **A**：`abstract` 只規定子類別一定要實作；`public` 決定外部（例如 `BookingService` 的 `FirstOrDefault(p => p.RoomType == ...)`、Controller）讀不讀得到。外面不需要知道的 `HourlyRate` 就用 `protected`。
+- **Q2：唯讀屬性所以子類別要用 `=>` 當預設值？**
+  - **A**：`=>` 是 getter 的簡寫，不是預設值，也不是唯一寫法；`{ get { return "x"; } }`、`{ get; } = "x";` 都可以。沒有 setter，所以值是固定的。
+- **Q3：`AddScoped<INotificationSender, EmailNotificationSender>()` 是有人注入這個介面時就用對應的 Service？**
+  - **A**：對。有人在建構式要這個介面時，容器查對照表建立實作，連同它需要的依賴一起建好；沒註冊就報 `Unable to resolve service`。
+- **Q4：Email 和 SMS 分開寫兩個檔案是為了好維護嗎？**
+  - **A**：是。新增管道不用改舊檔（OCP）、好找、PR diff 乾淨、之後各自依賴不同設定。C# 編譯器不在乎檔名，慣例是一檔一類別。
+- **Q5：如果要依 API 參數決定這次用哪個通知 Service？**
+  - **A**：不要在 Service 裡 `if` 再 `new`（違反 DIP）。同一介面註冊多個實作，建構式注入 `IEnumerable<INotificationSender>`（＝ Angular `multi: true`），再用 `FirstOrDefault(s => s.Channel == channel)` 挑選，找不到就用 Guard Clause 回傳訊息。新增管道只要加類別和一行註冊。5.4 會正式使用。
+  - 注意：同一介面註冊多次、但建構式只要單一個時，拿到的是**最後註冊**的那一個；另有 .NET 8 Keyed Services 可做到同樣的事。
+- **Q6：所以是把每個 Service 都注入進來，再篩出這次要用的？**
+  - **A**：對。沒用到的也會被建立，但建構成本通常可忽略，真正花時間的 `SendAsync` 沒被呼叫就不會執行。
+- **Q7（作業 Code Review）：`days < 1` 時在 `Calculate()` 改成 1 天，為什麼訊息還顯示 0 天？**
+  - **A**：`int` 傳進方法是複製一份值，方法內修改不影響呼叫端。訊息和計費要用同一個處理過的天數。
+- **Q8（作業 Code Review）：namespace 搬家後為什麼編譯失敗？**
+  - **A**：`Program.cs` 還 `using` 舊的 namespace，找不到搬走的型別。namespace 要和專案名稱、資料夾一致，改完要同步更新 `using` 並 `dotnet build` 確認。
+- **Q9（驗收）：`RentalService` 建構式要 `LineRentalNotifier`，但註冊的是 `AddScoped<IRentalNotifier, LineRentalNotifier>()`，為什麼爆掉？**
+  - **A**：對照表的 key 是 `IRentalNotifier`，沒有 `LineRentalNotifier` 這個 key，容器不會猜，查不到就丟 `Unable to resolve service`（＝ Angular `NullInjectorError: No provider for LineNotifier`）。修法：欄位和建構式都改成 `IRentalNotifier`。依賴具體類別的話，換回 Email 時除了 `Program.cs`，還得打開 `RentalService` 改型別。
+- **Q10（補考）：Controller 建構式要 `RentalService`，但註冊的是 `AddScoped<IRentalService, RentalService>()`？**
+  - **A**：同一種陷阱，會失敗。欄位和建構式改成 `IRentalService`，之後換實作只需改 `Program.cs`，Controller 不用動。
+- **Q11：不想寫 `.http`，用 Swagger 測試可以嗎？**
+  - **A**：可以，之後的作業一律用 Swagger 驗收。`.http` 的好處是測試案例可以存在專案裡一鍵重跑，看到別人用時看得懂即可。

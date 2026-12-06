@@ -23,8 +23,8 @@
   - [x] `0.4` Web API 專案檔案結構導覽（認識每個檔案與資料夾）（已通過驗收 ✅）
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
   - [x] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）（已通過驗收 ✅）
-  - [ ] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）← **下一節**
-  - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數
+  - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
+  - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數 ← **下一節**
   - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱
   - [ ] `1.5` RESTful API、DTO 驗證、Swagger 與全局例外 Middleware
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
@@ -56,6 +56,8 @@
     - ⚠️ 盲點（已補考通過）：(1) 作業出現兩個 Off-by-one 邊界 Bug（`> 30` 應為 `>= 30`、`Next(0, 100)` 應為 `Next(0, 101)`），已自行修正；(2) 驗收第一次未答到核心：誤以為 `--launch-profile` 名稱決定環境、以為上線要改 `launchSettings.json`。已釐清「真正決定環境的是 `ASPNETCORE_ENVIRONMENT`；`launchSettings.json` 只在本機 `dotnet run` 有效、不會被部署；沒設定時預設 Production」。`1.3` 講設定讀取時可再呼應一次。
   - `1.1`：Lambda `=>` 與 `List<T>`、位置式 `record`（唯讀、值相等、`with`、自動 `ToString()`）、Nullable（`?`、`?.`、`??`、不濫用 `!`、Guard Clause 先擋 null）、LINQ（`Where/Select/OrderBy/FirstOrDefault/Count/Sum/Any/ToList`，延遲執行 ＝ RxJS cold Observable）、`async Task<T>`、`Async` 命名、`Task.WhenAll` ＝ `Promise.all`、路由參數 `{id}` vs 查詢參數、參數預設值。
     - ⚠️ 盲點（已修正）：(1) 一開始把「可省略的篩選條件」寫成路由參數（`available/{category}`），且 `[HttpGet("/summary")]` 開頭多了 `/` 變成絕對路由；(2) `&&` 優先於 `||` 的 Bug 改了兩次才對（第一次括號加在本來就先算的 `&&` 段），已用「① 可選條件 `||` 包一組，② 必要條件用 `&&` 接在外面」釐清；(3) 測試資料一開始沒涵蓋庫存 0 的分支；(4) 區域變數曾用 PascalCase。驗收題對延遲執行的「為什麼」說明較簡略，2.2 EF Core 講 `ToList()` 觸發 SQL 時再呼應一次。
+  - `1.2`：class 成員（欄位 `_camelCase` private、屬性 `{ get; private set; }`、`=>` 唯讀屬性＝getter 簡寫）、`public`/`protected`/`private`（`abstract` 管誰實作、存取修飾詞管誰能讀）、interface（`I` 開頭、`:` 實作、可多個）vs abstract class（共用邏輯、`abstract`/`override`、單一繼承）、多型、`decimal` 金額＋`m` 後綴、SRP（Controller 只收參數回結果）、DIP（依賴介面＋建構式注入＋`AddScoped<介面, 實作>()` 對照表）、一檔一類別與 OCP、namespace ＝ 專案名稱＋資料夾。延伸預告：注入 `IEnumerable<T>` 拿到多個實作，再用 `FirstOrDefault` 依 `Channel` 挑選（5.4 正式用）。
+    - ⚠️ 盲點（已修正／補考通過）：(1) 作業日租金三筆對錯設備、`Category` 大小寫不符規格，只看「數字有出現」，沒有逐筆對照；(2) `int` 參數在方法內改值不影響呼叫端，造成「0 天卻收 1 天錢」的訊息不一致；(3) namespace 開頭用 `Stage1` 而非專案名稱，搬檔後 `Program.cs` 的 `using` 沒跟著改導致編譯失敗，交作業前也沒重啟舊程式；(4) 驗收第一次說不清「建構式要的是具體類別時，DI 對照表查不到這個 key 所以爆掉」，經 Angular `NullInjectorError` 類比後補考通過。1.4 講 DI 時可再呼應「容器只認註冊的 key」。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
