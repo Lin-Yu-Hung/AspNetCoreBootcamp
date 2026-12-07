@@ -1,4 +1,5 @@
 
+using Stage1_Lesson.Options;
 using Stage1_Lesson.Services;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -11,6 +12,8 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<INotificationSender, SmsNotificationSender>();
 builder.Services.AddScoped<IBookingService, BookingService>();
+builder.Services.Configure<BookingOptions>(
+builder.Configuration.GetSection(BookingOptions.SectionName));
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.
