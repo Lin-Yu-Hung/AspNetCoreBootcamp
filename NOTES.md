@@ -228,3 +228,40 @@
   - **A**：同一種陷阱，會失敗。欄位和建構式改成 `IRentalService`，之後換實作只需改 `Program.cs`，Controller 不用動。
 - **Q11：不想寫 `.http`，用 Swagger 測試可以嗎？**
   - **A**：可以，之後的作業一律用 Swagger 驗收。`.http` 的好處是測試案例可以存在專案裡一鍵重跑，看到別人用時看得懂即可。
+
+## 階段一：1.3 Program.cs 啟動流程、appsettings.json 與環境變數
+
+### 📌 核心重點與前端對照
+- **`Program.cs` 四段流程**：`CreateBuilder` 讀設定 → `builder.Services.Add...` 註冊服務 → `Build()` → `app.Use...` 組裝管線 → `app.Run()`。`Program.cs` 只在啟動時執行一次，改了要重啟。
+- **設定來源的覆蓋順序（後面蓋前面，逐 key 合併）**：`appsettings.json` → `appsettings.{環境}.json` → User Secrets（只在 Development）→ 環境變數 → 命令列參數。
+  - 前端對照：Vite 先讀 `.env`，再讀 `.env.production`；`npm run build` 時 `.env.development` 完全不會被載入。
+  - 「逐 key 合併」：`appsettings.Development.json` 只寫 `EventName`，其他 key 照樣從 `appsettings.json` 拿。
+- **環境由 `ASPNETCORE_ENVIRONMENT` 決定**：`dotnet run` 會讀 `launchSettings.json` 而成為 Development；`--no-launch-profile` 或正式部署沒設定時預設 **Production**，這時不會讀 Development 那份檔案，也不會開 Swagger（被 `IsDevelopment()` 包住）。
+- **三種讀法**：
+  - `_configuration["Booking:WelcomeMessage"]`：字串 key，key 打錯時回傳 `null`。
+  - `_configuration.GetValue<int>("...")`：轉型讀取，key 不存在時回傳型別預設值 `0`。
+  - **Options Pattern（正式用）**：
+    1. 建立設定類別：`const SectionName`，屬性用 `{ get; set; }`。
+    2. 在 `Program.cs` 註冊：`builder.Services.Configure<T>(builder.Configuration.GetSection(T.SectionName));`
+    3. 在建構式注入 `IOptions<T>`，取出 `.Value` 後存進 `private readonly` 欄位（＝ Vue `ref.value`，`IOptions<T>` 是包裝盒）。
+- **環境變數用雙底線 `__` 代表冒號**：例如 PowerShell 的 `$env:Ticketing__MaxTicketsPerOrder = "2"`，或 Docker 的 `-e Ticketing__MaxTicketsPerOrder=2`。測完要在同一個終端機清掉，以免影響後續測試。
+- **User Secrets**：開發時放密碼的地方，不會進 Git；正式環境的密碼用環境變數注入。
+- **時間計算**：`DateTime.Now.AddMinutes(n)` / `AddHours(n)`，格式化寫成 `$"{deadline:yyyy-MM-dd HH:mm}"`。
+- **搶票系統用途**：`MaxTicketsPerOrder`（每筆限購）和 `PaymentDeadlineMinutes`（付款期限，4.2 背景任務逾時釋票會用到）放進設定，改規則不用改程式碼。
+- **VS Code 小工具**：在 Solution Explorer 對資料夾按右鍵 → New File → Class / Interface，會自動產生正確的 namespace（＝ `ng generate`）；`Ctrl + .` → Change namespace 可修正寫錯的 namespace；`F2` 可全專案重新命名符號。
+
+### 💬 課堂 Q&A 精華
+- **Q1：`Configure<T>` 和 `GetSection` 各做什麼？**
+  - **A**：`GetSection` 從「所有來源合併後」的設定剪下指定區塊；`Configure<T>` 把這個區塊登記進 DI，綁定到 `T`。
+- **Q2：為什麼要 `.Value`？**
+  - **A**：`IOptions<T>` 是包裝盒，`.Value` 才是綁好的設定物件，類比 Vue 的 `ref.value`。
+- **Q3：`/raw` 的讀法可以用 Options 取代嗎？**
+  - **A**：讀到的值相同，但正式專案用 Options。key 打錯時編譯期就抓得到；缺 key 時拿到的是類別預設值，而不是 `0` 或 `null`。
+- **Q4（作業第 9 列）：註解掉 `Configure` 後打 `/Ticketing/rules`，為什麼全部變成類別預設值（`""`、2、15）？**
+  - **A**：這是陷阱，不是保護機制。框架本來就註冊好了 `IOptions<T>`，所以注入一定會成功、不會報錯。但沒有人告訴它要讀哪個 section，它只好 `new` 一個 `T`，屬性全部用類別預設值。1.2 漏掉 `AddScoped` 時會直接報錯，馬上就會發現；漏掉 `Configure` 時則是悄悄給出錯誤的值，比較危險。
+- **Q5（作業 Code Review）：介面取名 `ITicketingOptions`、namespace 寫成 `Options` 有什麼問題？**
+  - **A**：介面名稱要說明它的用途（下單服務 → `ITicketOrderService`），檔名、型別名稱、namespace（專案名稱.資料夾）都要一致。程式能編譯過，只是因為 `using` 剛好把它帶了進來。
+- **Q6（驗收）：`appsettings.json` 是 4、`Production.json` 是 3、`Development.json` 是 1、環境變數是 6，在 Production 環境下單 5 張會怎樣？**
+  - **A**：會成功，上限是 6。讀取順序是 `appsettings.json` → `appsettings.Production.json` → 環境變數，後面的蓋掉前面的。環境是 Production，所以 `appsettings.Development.json` 根本不會被讀。
+- **Q7（驗收）：區塊名稱打錯成 `"Ticketting"`，類別預設值是 100，會怎樣？**
+  - **A**：啟動不會報錯（`GetSection` 只拿到空區塊），上線後一筆訂單最多可以買 100 張，限購等於失效。類別預設值要設成正式環境的規則值，當作設定讀不到時的最後一道防線。

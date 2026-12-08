@@ -1,3 +1,4 @@
+using Stage1_Homework.Options;
 using Stage1_Homework.Services;
 using Stage1_Homework.Services.Interfaces;
 
@@ -11,6 +12,9 @@ builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<IRentalNotifier, EmailRentalNotifier>();
 builder.Services.AddScoped<IRentalService, RentalService>();
+builder.Services.AddScoped<ITicketOrderService, TicketOrderService>();
+builder.Services.Configure<TicketingOptions>(
+    builder.Configuration.GetSection(TicketingOptions.SectionName));
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

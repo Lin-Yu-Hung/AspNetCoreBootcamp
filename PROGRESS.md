@@ -24,8 +24,8 @@
 - **階段一：C# 語法、OOP 與 Web API 基本功**（`Stage1_Lesson` / `Stage1_Homework`）
   - [x] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）（已通過驗收 ✅）
   - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
-  - [ ] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）← **進行中**（教材＋4️⃣ 微練習 A/B/C 已完成；**下次從 5️⃣ 實戰作業開始**）
-  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）
+  - [x] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）（已通過驗收 ✅）
+  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）← **下一節**（等學員說「進行下一節」再開始）
   - [ ] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
   - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）
@@ -59,9 +59,10 @@
     - ⚠️ 盲點（已修正）：(1) 一開始把「可省略的篩選條件」寫成路由參數（`available/{category}`），且 `[HttpGet("/summary")]` 開頭多了 `/` 變成絕對路由；(2) `&&` 優先於 `||` 的 Bug 改了兩次才對（第一次括號加在本來就先算的 `&&` 段），已用「① 可選條件 `||` 包一組，② 必要條件用 `&&` 接在外面」釐清；(3) 測試資料一開始沒涵蓋庫存 0 的分支；(4) 區域變數曾用 PascalCase。驗收題對延遲執行的「為什麼」說明較簡略，2.2 EF Core 講 `ToList()` 觸發 SQL 時再呼應一次。
   - `1.2`：class 成員（欄位 `_camelCase` private、屬性 `{ get; private set; }`、`=>` 唯讀屬性＝getter 簡寫）、`public`/`protected`/`private`（`abstract` 管誰實作、存取修飾詞管誰能讀）、interface（`I` 開頭、`:` 實作、可多個）vs abstract class（共用邏輯、`abstract`/`override`、單一繼承）、多型、`decimal` 金額＋`m` 後綴、SRP（Controller 只收參數回結果）、DIP（依賴介面＋建構式注入＋`AddScoped<介面, 實作>()` 對照表）、一檔一類別與 OCP、namespace ＝ 專案名稱＋資料夾。延伸預告：注入 `IEnumerable<T>` 拿到多個實作，再用 `FirstOrDefault` 依 `Channel` 挑選（5.4 正式用）。
     - ⚠️ 盲點（已修正／補考通過）：(1) 作業日租金三筆對錯設備、`Category` 大小寫不符規格，只看「數字有出現」，沒有逐筆對照；(2) `int` 參數在方法內改值不影響呼叫端，造成「0 天卻收 1 天錢」的訊息不一致；(3) namespace 開頭用 `Stage1` 而非專案名稱，搬檔後 `Program.cs` 的 `using` 沒跟著改導致編譯失敗，交作業前也沒重啟舊程式；(4) 驗收第一次說不清「建構式要的是具體類別時，DI 對照表查不到這個 key 所以爆掉」，經 Angular `NullInjectorError` 類比後補考通過。1.4 講 DI 時可再呼應「容器只認註冊的 key」。
-  - `1.3`（進行中，2026-12-07）：已教 `Program.cs` 四段流程、設定來源覆蓋順序（逐 key 合併）、`IConfiguration[]` / `GetValue<T>` / Options Pattern（`const SectionName`、`{ get; set; }`、`Configure<T>(GetSection())`、`IOptions<T>.Value`）、環境變數 `__`、`--no-launch-profile` 預設 Production、User Secrets 概念、`DateTime.AddMinutes/AddHours` 與 `{時間:yyyy-MM-dd HH:mm}`。Lesson 範例：`Options/BookingOptions.cs`、`ConfigDemoController`、`BookingService` 讀上限。
-    - 學員提問（過關時寫進 NOTES）：(1) `Configure<T>` 與 `GetSection` 各做什麼 → GetSection 剪下「合併後」的 Booking 區塊、Configure 登記進 DI；忘記 Configure 不會報錯而是拿到全預設值；(2) 為何要 `.Value` → `IOptions<T>` 是包裝盒，類比 Vue `ref.value`；(3) `raw` 能否用 `GetOptions` 取代 → 值相同，正式用 Options；差別在 key 打錯編譯期可抓、缺 key 時給類別預設值而非 0。
-    - 待辦：5️⃣ 作業（`Stage1_Homework` 的 `TicketingOptions` ＋ `TicketOrderService` ＋ `TicketingController`，驗收表 8 列含 0／-1／1／4／5、環境變數、Production）→ Code Review → 6️⃣ 驗收題。`Stage1_Lesson/Models/BookingOptions.cs` 是誤建的空檔，可刪除。
+  - `1.3`（2026-12-08 通過）：已教 `Program.cs` 四段流程、設定來源覆蓋順序（逐 key 合併）、`IConfiguration[]` / `GetValue<T>` / Options Pattern（`const SectionName`、`{ get; set; }`、`Configure<T>(GetSection())`、`IOptions<T>.Value`）、環境變數 `__`、`--no-launch-profile` 預設 Production、User Secrets 概念、`DateTime.AddMinutes/AddHours` 與 `{時間:yyyy-MM-dd HH:mm}`。Lesson 範例：`Options/BookingOptions.cs`、`ConfigDemoController`、`BookingService` 讀上限。
+    - 作業：`Stage1_Homework` 的 `TicketingOptions` ＋ `ITicketOrderService`／`TicketOrderService` ＋ `TicketingController`（驗收表 9 列）。學員 Q&A 已寫入 NOTES。另教了 VS Code Solution Explorer 新增檔案自動帶 namespace、`Ctrl + .` 修 namespace、`F2` 重新命名符號。
+    - ✅ 進步：邊界判斷 `quantity < 1 || quantity > 上限` 一次寫對，上限從設定讀、沒寫死（弱點 (a) 本節有改善）。
+    - ⚠️ 盲點（已修正／補問通過）：(1) 第 9 列測完沒把 `Configure` 改回來，第一次只回報第 9 列、沒附 1～8 列結果（弱點 (b)）；(2) 介面取名 `ITicketingOptions`（像設定類別）、namespace 寫成 `Options`，第一次修正只改了檔名和 namespace、型別名稱沒改；(3) 區域變數 PascalCase 又出現（1.1 盲點）；(4) 驗收第 1 題結論對，但原因只說「環境變數優先」，沒說明為何不是 3、Development 的 1 為何沒讀，補問後答出完整順序（弱點 (c)）；(5) 一度把「漏 Configure 拿到預設值」說成保護機制，已釐清是「不報錯的陷阱」。1.4 講 DI 時可對照「漏 AddScoped 會報錯／漏 Configure 不報錯」。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
@@ -69,5 +70,5 @@
   4. **每節完成自動寫入 `NOTES.md` 並推上 GitHub**：整理本節核心重點與學員該節所有提問 Q&A，統一記錄在根目錄 `NOTES.md` 方便日後複習。
   5. **API 測試一律用 Swagger，不要求寫 `.http`**（1.2 時學員明確表示之後都不想寫）：作業需求與驗收條件改成「用 Swagger 實際打過並逐筆對照結果」；範例也不再附 `.http` 請求，改列 Swagger 要填的參數與預期結果。
   6. **跨節學習盤點（每 3 小節一次，第 1 次：1.2 後，共 6 節）**：(a) 邊界條件（0.4 off-by-one、1.1 庫存 0 分支、1.2 天數 0），出作業時驗收條件要明列邊界案例，並提醒學員自己檢查 0／負數／null／剛好等於；(b) 交作業前沒有逐筆對照規格、沒有 build＋重啟驗證；(c) 驗收題常只給結論不說原因，要求用「結論＋原因」作答，為面試表達做準備。優勢：觀念理解快、會主動追問延伸問題（如 runtime 選擇實作）、架構第一版通常就對。
-     - 待加強：同上 (a)(b)(c)。已改善：（第 1 次盤點，尚無）。
+     - 待加強：同上 (a)(b)(c)。已改善：（第 1 次盤點，尚無）。1.3 中途觀察：(a) 有改善；(b)(c) 仍出現。
      - **下一次盤點：1.5 過關後（第 9 節）**，屆時檢查 (a)(b)(c) 是否改善。
