@@ -14,6 +14,17 @@ builder.Services.AddScoped<INotificationSender, SmsNotificationSender>();
 builder.Services.AddScoped<IBookingService, BookingService>();
 builder.Services.Configure<BookingOptions>(
 builder.Configuration.GetSection(BookingOptions.SectionName));
+
+// 1.4 DI 生命週期示範
+builder.Services.AddSingleton<SingletonTracker>();
+builder.Services.AddScoped<ScopedTracker>();
+builder.Services.AddTransient<TransientTracker>();
+builder.Services.AddScoped<LifetimeReporter>();
+builder.Services.AddSingleton<InMemoryTicketStock>();   // ⚠️ 反面教材：庫存放在 Singleton
+
+// 示範 4（選做實驗）：Captive Dependency，取消註解後在 Development 啟動會直接報錯
+// builder.Services.AddSingleton<CaptiveReportService>();
+
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

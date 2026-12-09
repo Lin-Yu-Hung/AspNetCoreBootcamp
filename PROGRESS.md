@@ -25,7 +25,7 @@
   - [x] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）（已通過驗收 ✅）
   - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
   - [x] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）（已通過驗收 ✅）
-  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）← **進行中**：2026-12-09 已上完講義（純觀念、未實作，第 4 步範例只看沒跑）；下次從「第 4 步範例實際跑一次」開始，接著作業與驗收
+  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）← **進行中**：2026-12-09 已上完講義＋第 4 步 Lesson 範例（`LifetimeDemoController`：ids／race/unsafe／race/safe，`CaptiveDemoController` 選做實驗），學員當天不做作業；下次先確認學員有沒有自己跑過範例，再出第 5 步作業與驗收
   - [ ] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
   - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）
