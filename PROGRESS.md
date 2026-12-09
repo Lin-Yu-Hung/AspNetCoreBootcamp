@@ -26,6 +26,8 @@
   - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
   - [x] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）（已通過驗收 ✅）
   - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）← **進行中**：2026-12-09 已上完講義＋第 4 步 Lesson 範例（`LifetimeDemoController`：ids／race/unsafe／race/safe，`CaptiveDemoController` 選做實驗），學員當天不做作業；下次先確認學員有沒有自己跑過範例，再出第 5 步作業與驗收
+    - 待寫入 NOTES 的 Q&A（過關時整理）：「Request 內共用」＝同一請求流程中多個物件拿同一份（Controller→OrderService/OrderLogService 共用 DbContext）；thread／thread-safe（前端單執行緒 vs 後端 Thread Pool）；實務是否預設 Scoped（業務 Service 是，但跨 Request 的快取不能 Scoped、Singleton/BackgroundService 不能直接注入 Scoped）；多資料庫／分庫下如何防超賣（讀寫分離寫入只在主庫、依活動分庫讓每份庫存只有一個擁有者、庫存分桶、Redis 預扣＋資料庫為真相、避免跨庫分散式交易；Gateway 管路由不管資料庫）
+    - 自我檢查（非正式驗收）：第 2 題答對；第 1 題又是弱點 (c)：說「錯誤只發生在 Development」，沒講出「Production 只是不檢查，Captive 的 DbContext 仍被所有 Request 共用、會出錯」，正式驗收要再確認
   - [ ] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
   - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）
