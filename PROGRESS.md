@@ -25,9 +25,7 @@
   - [x] `1.1` 現代 C# 必備語法（async/await、LINQ、record DTO、Nullable）（已通過驗收 ✅）
   - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
   - [x] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）（已通過驗收 ✅）
-  - [ ] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）← **進行中**：2026-12-09 已上完講義＋第 4 步 Lesson 範例（`LifetimeDemoController`：ids／race/unsafe／race/safe，`CaptiveDemoController` 選做實驗），學員當天不做作業；下次先確認學員有沒有自己跑過範例，再出第 5 步作業與驗收
-    - 待寫入 NOTES 的 Q&A（過關時整理）：「Request 內共用」＝同一請求流程中多個物件拿同一份（Controller→OrderService/OrderLogService 共用 DbContext）；thread／thread-safe（前端單執行緒 vs 後端 Thread Pool）；實務是否預設 Scoped（業務 Service 是，但跨 Request 的快取不能 Scoped、Singleton/BackgroundService 不能直接注入 Scoped）；多資料庫／分庫下如何防超賣（讀寫分離寫入只在主庫、依活動分庫讓每份庫存只有一個擁有者、庫存分桶、Redis 預扣＋資料庫為真相、避免跨庫分散式交易；Gateway 管路由不管資料庫）；分庫路由何時決定（每個 Request 依 Shard Key 決定，不是登入發 token 時；搶票庫存的 Key 是 EventId，token 裡只有 UserId；做法：取餘數／對照表＋多組連線字串，或交給資料庫代理層）；庫存分桶怎麼知道哪桶有票（不需 Gateway，選桶是 API 層的業務邏輯：隨機挑桶→扣失敗換下一桶、賣完標記只為省力不影響正確性、正確性靠每桶原子扣減；尾端問題與一筆訂單不跨桶）；為何不跨桶（教練修正先前「不行」的說法為「可以但代價高」：同一 DB 可用 Transaction 但兩個熱點列同時上鎖、有死結風險需固定順序；不同 DB 沒有共同 Transaction，部分失敗要補償，補償前當機會少賣、網路逾時不知是否扣成功；實務改用殘票集中一桶避開）；演唱會釋票是否因分桶（主要不是：多為逾時未付款回補（本專案 4.2／5.4 會做）、退票、保留票／公關票、舞台定案後開放視線區、取消黃牛訂單；分桶殘票系統會自動集中，不會等到「釋票」時才出現）
-    - 自我檢查（非正式驗收）：第 2 題答對；第 1 題又是弱點 (c)：說「錯誤只發生在 Development」，沒講出「Production 只是不檢查，Captive 的 DbContext 仍被所有 Request 共用、會出錯」，正式驗收要再確認
+  - [x] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）（已通過驗收 ✅）
   - [ ] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
   - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）
@@ -65,6 +63,11 @@
     - 作業：`Stage1_Homework` 的 `TicketingOptions` ＋ `ITicketOrderService`／`TicketOrderService` ＋ `TicketingController`（驗收表 9 列）。學員 Q&A 已寫入 NOTES。另教了 VS Code Solution Explorer 新增檔案自動帶 namespace、`Ctrl + .` 修 namespace、`F2` 重新命名符號。
     - ✅ 進步：邊界判斷 `quantity < 1 || quantity > 上限` 一次寫對，上限從設定讀、沒寫死（弱點 (a) 本節有改善）。
     - ⚠️ 盲點（已修正／補問通過）：(1) 第 9 列測完沒把 `Configure` 改回來，第一次只回報第 9 列、沒附 1～8 列結果（弱點 (b)）；(2) 介面取名 `ITicketingOptions`（像設定類別）、namespace 寫成 `Options`，第一次修正只改了檔名和 namespace、型別名稱沒改；(3) 區域變數 PascalCase 又出現（1.1 盲點）；(4) 驗收第 1 題結論對，但原因只說「環境變數優先」，沒說明為何不是 3、Development 的 1 為何沒讀，補問後答出完整順序（弱點 (c)）；(5) 一度把「漏 Configure 拿到預設值」說成保護機制，已釐清是「不報錯的陷阱」。1.4 講 DI 時可對照「漏 AddScoped 會報錯／漏 Configure 不報錯」。
+  - `1.4`（2026-12-10 通過）：已教 Singleton／Scoped／Transient（≈ `providedIn: 'root'`／元件 `providers`／每次新建）、Request 內共用（Controller 與 Service 拿同一個 DbContext）、Race Condition（讀取→判斷→寫回非原子、結果取決於執行順序；前端對照搜尋框舊請求晚回蓋掉新結果、`switchMap`）、原子操作（不可插隊＋全有或全無）、`lock` 只在單一程式有效、Captive Dependency（Development 啟動時報錯，Production 不檢查但問題仍在）、DbContext 入門概念（讀取＋Change Tracking＋`SaveChanges`，為何 Scoped）。Lesson 範例：`LifetimeDemoController`、`CaptiveDemoController`、`InMemoryTicketStock`。
+    - 作業：`Stage1_Homework` 的 `IZoneStockService`／`ZoneStockService`（unsafe／lock 版，每人買多張）＋ `TicketRaceResultDto`（`SoldTickets` 計算屬性）＋ `TicketRaceController`（unsafe／safe／stock）。驗收表 7 列通過；unsafe 實測出現 Lost Update（賣 60 張、庫存只少 58）。Q&A 已寫入 NOTES。
+    - ✅ 進步：邊界 `quantity <= _remaining` 一次寫對（弱點 (a) 連續兩節改善）；自己用具名參數建 record、把 `SoldTickets` 做成計算屬性；驗收第 2 題（3 台 Server 各自 lock → 300 張）一次答出完整原因。
+    - ⚠️ 盲點（已修正／補考通過）：(1) **DI key 對不上又出現**（註冊 `AddSingleton<ZoneStockService>()`、Controller 要 `IZoneStockService` → 500），與 1.2 驗收同一個觀念；(2) 第一版沒實際打 API 就交（build 會過但執行 500）、修改後沒存檔、程式沒停掉導致 build 失敗（弱點 (b)）；(3) 書面題與驗收題第 1 題第一次只給結論（「會有很多問題」），追問後才講出機制（弱點 (c)）；(4) `OnlineUserCounter` 選 Singleton 正確，但沒提到 +1／-1 要防 Race Condition。
+    - 教練自省：C 的 API 表只寫「回傳結果」，回傳 DTO 的要求散在別段，卻在 review 說學員沒照規格，已道歉並寫入備忘 6；書面題用了尚未教的 DbContext（已補講入門概念）。學員對「需要自己回頭翻找」較反感，要回答的題目、要補的項目請直接重貼。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
@@ -73,5 +76,5 @@
   5. **API 測試一律用 Swagger，不要求寫 `.http`**（1.2 時學員明確表示之後都不想寫）：作業需求與驗收條件改成「用 Swagger 實際打過並逐筆對照結果」；範例也不再附 `.http` 請求，改列 Swagger 要填的參數與預期結果。
   6. **作業規格要寫完整、集中在同一處**（1.4 教訓：API 表只寫「回傳結果」，回傳 DTO 的要求散在別段，學員照表實作卻被說沒照規格）：每支 API 的參數、行為、**回傳型別與欄位內容**都寫在同一張需求表；Code Review 指出「不符規格」前，先確認規格本身是否寫清楚。
   7. **跨節學習盤點（每 3 小節一次，第 1 次：1.2 後，共 6 節）**：(a) 邊界條件（0.4 off-by-one、1.1 庫存 0 分支、1.2 天數 0），出作業時驗收條件要明列邊界案例，並提醒學員自己檢查 0／負數／null／剛好等於；(b) 交作業前沒有逐筆對照規格、沒有 build＋重啟驗證；(c) 驗收題常只給結論不說原因，要求用「結論＋原因」作答，為面試表達做準備。優勢：觀念理解快、會主動追問延伸問題（如 runtime 選擇實作）、架構第一版通常就對。
-     - 待加強：同上 (a)(b)(c)。已改善：（第 1 次盤點，尚無）。1.3 中途觀察：(a) 有改善；(b)(c) 仍出現。
+     - 待加強：同上 (a)(b)(c)。已改善：（第 1 次盤點，尚無）。1.3 中途觀察：(a) 有改善；(b)(c) 仍出現。1.4 中途觀察：(a) 再次改善；(b)(c) 仍出現；另新增 (d) DI 註冊的 key 與注入型別不一致（1.2、1.4 都出現），1.5 作業驗收條件要求「先實際打過每支 API 再交」。
      - **下一次盤點：1.5 過關後（第 9 節）**，屆時檢查 (a)(b)(c) 是否改善。

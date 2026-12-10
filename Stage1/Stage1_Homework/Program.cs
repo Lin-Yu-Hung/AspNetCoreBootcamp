@@ -15,6 +15,8 @@ builder.Services.AddScoped<IRentalService, RentalService>();
 builder.Services.AddScoped<ITicketOrderService, TicketOrderService>();
 builder.Services.Configure<TicketingOptions>(
     builder.Configuration.GetSection(TicketingOptions.SectionName));
+builder.Services.AddSingleton<IZoneStockService, ZoneStockService>(); // 目前要測試 unsafe 與 safe 的情境，先註冊成 singleton，正式版應該要用 scoped 因為要注入 dbContext，
+// 並改用 db 紀錄 remaining
 var app = builder.Build();
 
 // Configure the HTTP request pipeline.

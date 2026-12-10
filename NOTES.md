@@ -265,3 +265,57 @@
   - **A**：會成功，上限是 6。讀取順序是 `appsettings.json` → `appsettings.Production.json` → 環境變數，後面的蓋掉前面的。環境是 Production，所以 `appsettings.Development.json` 根本不會被讀。
 - **Q7（驗收）：區塊名稱打錯成 `"Ticketting"`，類別預設值是 100，會怎樣？**
   - **A**：啟動不會報錯（`GetSection` 只拿到空區塊），上線後一筆訂單最多可以買 100 張，限購等於失效。類別預設值要設成正式環境的規則值，當作設定讀不到時的最後一道防線。
+
+## 階段一：1.4 DI 三種生命週期（Scoped / Transient / Singleton）與陷阱
+
+### 📌 核心重點與前端對照
+- **生命週期＝ DI 對照表上的「這個物件活多久、誰共用」**：
+  - `AddSingleton`：整個程式一個，**所有 Request、所有使用者共用**（≈ `providedIn: 'root'`，但前端的 root 只有一個使用者，後端是全站共用）。
+  - `AddScoped`：一個 HTTP Request 一個，同一個 Request 裡的 Controller、Service 拿到同一份（≈ 寫在元件 `providers` 裡）。
+  - `AddTransient`：每次注入都 `new` 一個。
+- **實務選擇**：業務 Service、DbContext 用 Scoped；沒有狀態的小工具用 Transient（或 Singleton）；真的要跨 Request 共用的（設定、快取、`HttpClient` 工廠）才用 Singleton，而且要 thread-safe。
+- **Race Condition**：多個執行緒同時修改共用資料，而「讀取 → 判斷 → 寫回」不是原子操作，中間被插隊，結果取決於執行順序，有時對有時錯。
+  - 前端對照：搜尋框連打兩次，舊請求比較晚回來，把新結果蓋掉（RxJS 用 `switchMap` 解）。
+  - 三個條件：共用資料＋同時執行＋操作不是一步完成，拿掉任何一個就不會發生。
+- **原子操作**：要嘛完整做完、要嘛完全沒做，中間不會被插隊。兩個特性：不可被插隊（防 Race Condition）、全有或全無（2.3 Transaction）。`_remaining -= 2` 看起來是一行，其實是「讀、算、寫」三步，**不是原子的**。
+- **`lock`**：同一時間只讓一個執行緒進入區塊，把「檢查＋扣除」變成對外不可分割。**只在同一個程式內有效**，多台 Server 各有各的記憶體和鎖。
+- **Captive Dependency（長命抓住短命）**：Singleton 在建構式注入 Scoped（例如 DbContext），Scoped 物件就被抓住、全站共用。Development 啟動時會檢查並**直接報錯**；Production 只是**不檢查**，問題依然存在、上線才爆。規則：長命的不能直接依賴短命的。
+- **DbContext（2.2 正式教）**：EF Core 和資料庫之間的橋樑，負責讀取、**Change Tracking**（記住改了什麼，≈ 表單 `dirty`）、`SaveChanges()` 一次寫回。有狀態且不是 thread-safe，所以一個 Request 一份（Scoped）。
+- **搶票系統用途**：庫存**不能**放在 Singleton 記憶體（Race Condition、多台不共用、重啟消失），真相來源必須是資料庫，用 2.4 的條件式原子 UPDATE 扣減。
+- **C# 小細節**：class 欄位沒寫修飾詞預設是 `private`（TypeScript 預設 `public`），建議明寫；查詢參數可以用方法參數預設值（`int totalStock = 50`）。
+
+### 💬 課堂 Q&A 精華
+- **Q1：「Request 內共用」是什麼意思？**
+  - **A**：同一個請求流程中，多個物件拿到同一份 Scoped 物件。例如 Controller → `OrderService` → `OrderLogService` 共用同一個 DbContext，才能放進同一個 Transaction。
+- **Q2：thread／thread-safe 是什麼？**
+  - **A**：前端 JS 單執行緒，同一時間只做一件事；後端用 Thread Pool 同時處理很多 Request。thread-safe 指多個執行緒同時使用也不會出錯。
+- **Q3：實務上是否預設都用 Scoped？**
+  - **A**：業務 Service 是。但跨 Request 的快取不能 Scoped；Singleton 和 BackgroundService 不能直接注入 Scoped（4.2 會教正確做法）。
+- **Q4：多資料庫／分庫下怎麼防超賣？**
+  - **A**：讀寫分離時寫入只走主庫；依活動分庫，讓每份庫存只有一個擁有者；熱門票區可以分桶；Redis 預扣但資料庫才是真相；避免跨庫分散式交易。Gateway 管的是路由，不管資料庫。
+- **Q5：分庫路由什麼時候決定？**
+  - **A**：每個 Request 依 Shard Key 決定，不是登入發 token 時決定。搶票庫存的 Key 是 EventId（token 裡只有 UserId）。做法有取餘數／對照表＋多組連線字串，或交給資料庫代理層。
+- **Q6：庫存分桶怎麼知道哪一桶還有票？**
+  - **A**：不需要 Gateway，選桶是 API 層的業務邏輯：隨機挑一桶，扣失敗就換下一桶。賣完標記只是為了省力，不影響正確性，正確性靠每桶的原子扣減。要注意尾端問題，且一筆訂單不跨桶。
+- **Q7：為什麼一筆訂單不跨桶？**
+  - **A**：可以但代價高。同一個 DB 能用 Transaction，但兩個熱點列同時上鎖，有死結風險，要固定上鎖順序；不同 DB 沒有共同的 Transaction，部分失敗要補償，補償前當機會少賣，網路逾時也無法確定是否扣成功。實務上會把殘票集中到一桶來避開。
+- **Q8：演唱會「釋票」是因為分桶嗎？**
+  - **A**：主要不是。多半是逾時未付款回補（本專案 4.2／5.4 會做）、退票、保留票／公關票、舞台定案後開放視線區、取消黃牛訂單。分桶的殘票系統會自動集中，不會等到釋票時才出現。
+- **Q9：Race Condition 是兩個操作同時抵達嗎？**
+  - **A**：同時抵達只是前提。重點是多個來源同時改同一份資料，「讀取、判斷、寫回」中間被插隊，讀到的值在寫回前已經過期。只讀不改、或每次修改都是原子的，就不會出事。
+- **Q10：原子操作是什麼？**
+  - **A**：不可分割的操作。ATM 轉帳「扣你的、加朋友的」不能停在一半；搶票的 `UPDATE ... SET remaining = remaining - 1 WHERE remaining >= 1` 把檢查和扣除合成一句，資料庫保證不被插隊。
+- **Q11：DbContext 是用來讀 DB 的嗎？**
+  - **A**：不只讀取。它負責讀資料、記住改了什麼、最後 `SaveChanges()` 一次寫回（≈ 有 `dirty` 狀態的表單）。因為有狀態又不是 thread-safe，所以用 Scoped。
+- **Q12（作業 Code Review）：build 會過，為什麼打 API 是 500？**
+  - **A**：註冊的是 `AddSingleton<ZoneStockService>()`，Controller 要的是 `IZoneStockService`，對照表查不到這個 key。改成 `AddSingleton<IZoneStockService, ZoneStockService>()`。這種錯誤只有實際打 API 才會發現，交作業前一定要跑過。
+- **Q13（作業觀察）：unsafe 賣了 60 張，庫存為什麼只少 58？**
+  - **A**：Lost Update。兩個執行緒同時讀到 10，各自算出 8、寫回 8，有一次扣除不見了。不安全版有兩個問題：檢查和扣除之間的空窗造成超賣，`-=` 不是原子操作造成帳對不上。
+- **Q14（作業第 6 列）：改成 Scoped 後，先打 safe 再打 stock，為什麼是 0？**
+  - **A**：Scoped 每個 Request 都是新物件，上一個 Request 扣完的庫存留在舊物件裡，新物件的 `int` 欄位預設是 0。庫存放 Scoped 會歸零。
+- **Q15（書面題）：三個服務各用什麼生命週期？**
+  - **A**：`OrderService` 用 Scoped，因為它依賴 Scoped 的 DbContext（註冊成 Singleton 會變成 Captive Dependency）。`OnlineUserCounter` 用 Singleton，因為人數要全站共用，但 +1／-1 是「讀、算、寫」，要用 `lock` 防 Race Condition；多台 Server 時要放 Redis 或資料庫。`PriceFormatter` 沒有狀態，用 Transient（Singleton 也可以），不需要 Scoped。
+- **Q16（驗收）：Singleton 注入 DbContext，改用 Production 啟動就不報錯了，問題解決了嗎？**
+  - **A**：沒有。Production 只是不做檢查，那個 DbContext 依然被所有 Request、所有使用者共用。DbContext 不是 thread-safe，同時使用會丟例外；而且 Change Tracking 會混在一起，B 呼叫 `SaveChanges()` 時可能把 A 還沒確認的修改一起存進去。修法是改成 `AddScoped`。
+- **Q17（驗收）：3 台 Server 各跑 `lock` 版、各自 `Reset(100)`，最多賣幾張？**
+  - **A**：300 張。`lock` 只在同一個程式內有效，3 台就是 3 份記憶體、3 把鎖，彼此不知道對方賣了多少。總庫存要放在共用的資料庫。
