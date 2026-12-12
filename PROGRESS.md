@@ -26,7 +26,7 @@
   - [x] `1.2` C# OOP 與職場實務設計（interface vs abstract、SOLID SRP/DIP）（已通過驗收 ✅）
   - [x] `1.3` Program.cs 啟動流程、appsettings.json 與環境變數（搶票參數：限購數、付款期限）（已通過驗收 ✅）
   - [x] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）（已通過驗收 ✅）
-  - [ ] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware
+  - [x] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware（已通過驗收 ✅，依學員要求跳過實戰作業）
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
   - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）
   - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1
@@ -68,6 +68,10 @@
     - ✅ 進步：邊界 `quantity <= _remaining` 一次寫對（弱點 (a) 連續兩節改善）；自己用具名參數建 record、把 `SoldTickets` 做成計算屬性；驗收第 2 題（3 台 Server 各自 lock → 300 張）一次答出完整原因。
     - ⚠️ 盲點（已修正／補考通過）：(1) **DI key 對不上又出現**（註冊 `AddSingleton<ZoneStockService>()`、Controller 要 `IZoneStockService` → 500），與 1.2 驗收同一個觀念；(2) 第一版沒實際打 API 就交（build 會過但執行 500）、修改後沒存檔、程式沒停掉導致 build 失敗（弱點 (b)）；(3) 書面題與驗收題第 1 題第一次只給結論（「會有很多問題」），追問後才講出機制（弱點 (c)）；(4) `OnlineUserCounter` 選 Singleton 正確，但沒提到 +1／-1 要防 Race Condition。
     - 教練自省：C 的 API 表只寫「回傳結果」，回傳 DTO 的要求散在別段，卻在 review 說學員沒照規格，已道歉並寫入備忘 6；書面題用了尚未教的 DbContext（已補講入門概念）。學員對「需要自己回頭翻找」較反感，要回答的題目、要補的項目請直接重貼。
+  - `1.5`（2026-12-12 通過，**依學員要求只上課程、不做作業**）：已教 RESTful 命名與冪等性、狀態碼（401 vs 403、409）、Request／Response DTO 分開（Over-posting）、Data Annotations 與 `init`、`int` 沒送變 0 → `int?` ＋ `[Required]`、`[ApiController]` 自動 400／參數來源／ProblemDetails、`ActionResult<T>`／`CreatedAtAction`／`nameof`／`{id:int}`、`try/catch` 依型別、自訂 `BusinessException`（`: base`）、Middleware 洋蔥模型與慣例（`InvokeAsync`、建構式只固定 `RequestDelegate`、只能注入 Singleton）、`IMiddleware`、`ProblemDetails.Extensions` 與 `ErrorCode`、`InnerException`、結構化 Log。Lesson 範例：`ReservationsController`、`ReservationService`、`BusinessException`、`GlobalExceptionMiddleware`（學員已建立檔案，`IReservationService.cs` 放在 `Models/`，應移到 `Services/`）。
+    - ✅ 進步：主動追問框架運作機制（`InvokeAsync` 為何固定、建構式哪些固定、`Exception` 有哪些屬性、實務怎麼包例外），能自己歸納出「Service 丟自訂例外 → Middleware 統一轉格式」的流程。
+    - ⚠️ 盲點（已補考通過）：(1) 以為 500 是「Controller 丟 `InvalidOperationException`」，已釐清 500 多半是 .NET／套件自己丟的，分類看原因不看哪一層；(2) 驗收第 1 題補考狀態碼答對，但把「誰接住例外」說成 RequestCheck（它其實沒有 try/catch），補講洋蔥模型與「catch 只接得到 try 裡面呼叫的東西」後通過；(3) 第 2 題知道 `int` 沒送會變 0，但不記得要改 `int?`，補講後通過（弱點 (a)：觀念懂，落實到型別還不穩）。
+    - 教練自省：(1) 講義與驗收第 1 題誤把 `MapControllers()` 當成管線中的 Middleware，宣稱例外 Middleware 放在它之後會接不到；實測（.NET 8 `WebApplication`）執行 Controller 的步驟會自動加在管線最後，所以仍接得到。已向學員更正並換題（微練習 1 也是錯的）；(2) 換題時只用文字描述 `RequestCheckMiddleware`，沒給程式碼，學員無從判斷它有沒有 try/catch，已道歉並補上程式碼重考。已寫入備忘 8。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
@@ -77,4 +81,12 @@
   6. **作業規格要寫完整、集中在同一處**（1.4 教訓：API 表只寫「回傳結果」，回傳 DTO 的要求散在別段，學員照表實作卻被說沒照規格）：每支 API 的參數、行為、**回傳型別與欄位內容**都寫在同一張需求表；Code Review 指出「不符規格」前，先確認規格本身是否寫清楚。
   7. **跨節學習盤點（每 3 小節一次，第 1 次：1.2 後，共 6 節）**：(a) 邊界條件（0.4 off-by-one、1.1 庫存 0 分支、1.2 天數 0），出作業時驗收條件要明列邊界案例，並提醒學員自己檢查 0／負數／null／剛好等於；(b) 交作業前沒有逐筆對照規格、沒有 build＋重啟驗證；(c) 驗收題常只給結論不說原因，要求用「結論＋原因」作答，為面試表達做準備。優勢：觀念理解快、會主動追問延伸問題（如 runtime 選擇實作）、架構第一版通常就對。
      - 待加強：同上 (a)(b)(c)。已改善：（第 1 次盤點，尚無）。1.3 中途觀察：(a) 有改善；(b)(c) 仍出現。1.4 中途觀察：(a) 再次改善；(b)(c) 仍出現；另新增 (d) DI 註冊的 key 與注入型別不一致（1.2、1.4 都出現），1.5 作業驗收條件要求「先實際打過每支 API 再交」。
-     - **下一次盤點：1.5 過關後（第 9 節）**，屆時檢查 (a)(b)(c) 是否改善。
+     - **第 2 次盤點（1.5 過關後，第 9 節，2026-12-12）**：
+       - 做得好：會主動追問「框架怎麼知道／實務怎麼做」（1.5 連續追問 Middleware 慣例、例外設計），能把零散觀念串成流程；作業的邊界判斷在 1.3、1.4 連續寫對。
+       - (a) 邊界條件：**部分改善**。程式中的範圍判斷已穩定寫對；但「沒送 vs 送 0」這類型別層級的邊界（1.5 `int?`）還要提示才想得到。
+       - (b) 交作業前逐筆對照＋build＋重啟驗證：**無法判斷**（1.5 跳過作業），1.4 仍出現，維持待加強。
+       - (c) 只給結論不說原因：**仍待加強**。1.5 驗收結論多半對，但原因常是錯的或缺漏（例如說錯誰接住例外），要追問才補齊。
+       - (d) DI key 與注入型別不一致：**無法判斷**（1.5 無作業），維持待加強。
+       - 加強方式：2.1 起作業驗收條件明列 0／null／沒送 的案例，並要求附 Swagger 實測結果（a、b）；驗收題作答格式固定為「結論／原因／流程（誰做了什麼）」，原因缺漏直接追問（c）；有 DI 註冊的作業，Code Review 第一項先核對 `Add*<介面, 實作>`（d）。若學員之後又跳過作業，至少在驗收題放一題實作細節題，避免 (b)(d) 長期無法觀察。
+     - **下一次盤點：2.3 過關後（第 12 節）**，屆時檢查 (a)(b)(c)(d) 是否改善。
+  8. **驗收題需要的程式碼要完整附在題目內、題目前提要先驗證**（1.5 教訓）：題目用到的自訂類別（例如 Middleware）要附完整程式碼，不能只用文字描述行為；涉及框架執行順序等不確定的行為，出題前先用 scratchpad 小專案實測。

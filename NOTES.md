@@ -319,3 +319,46 @@
   - **A**：沒有。Production 只是不做檢查，那個 DbContext 依然被所有 Request、所有使用者共用。DbContext 不是 thread-safe，同時使用會丟例外；而且 Change Tracking 會混在一起，B 呼叫 `SaveChanges()` 時可能把 A 還沒確認的修改一起存進去。修法是改成 `AddScoped`。
 - **Q17（驗收）：3 台 Server 各跑 `lock` 版、各自 `Reset(100)`，最多賣幾張？**
   - **A**：300 張。`lock` 只在同一個程式內有效，3 台就是 3 份記憶體、3 把鎖，彼此不知道對方賣了多少。總庫存要放在共用的資料庫。
+
+## 階段一：1.5 RESTful API、DTO 驗證、Swagger 與全局例外 Middleware
+
+> 本節依學員要求只上課程內容、不做實戰作業。Lesson 範例：`ReservationsController`（會議室預約，記憶體＋`lock` 的 Singleton Service）、`BusinessException`、`GlobalExceptionMiddleware`。
+
+### 📌 核心重點與前端對照
+- **RESTful**：URL 是名詞（複數資源），動作交給 HTTP 方法。`GET /api/reservations`、`GET /api/reservations/5`、`POST`、`PUT`、`DELETE`；子資源 `GET /api/events/3/zones`。
+- **冪等性**：打 1 次和打 10 次，伺服器最後的狀態一樣。GET／PUT／DELETE 冪等，POST 不冪等 → 搶票狂按下單會建立多筆訂單，5.3 用 Unique 索引防重複下單。
+- **狀態碼**：`200 Ok()`、`201 CreatedAtAction()`（附 `Location` header）、`204 NoContent()`、`400` 驗證失敗、`401` 沒登入（你是誰？）、`403` 有登入但沒權限、`404 NotFound()`、`409` 業務衝突（重複預約、已售完）、`500` 伺服器 Bug。
+- **Request DTO 與 Response DTO 分開**：Request 只放前端能決定的欄位（沒有 `Id`、`CreatedAt`），防 Over-posting；Response 用位置式 record 即可。
+- **Data Annotations**（≈ Angular `Validators`）：`[Required]`、`[Range(1, 4)]`（含兩端）、`[StringLength(50, MinimumLength = 2)]`、`[EmailAddress]`、`[RegularExpression]`，可加 `ErrorMessage`。`{ get; init; }` ＝ 只能在建立時設定一次（≈ TS `readonly`）。
+- **邊界陷阱**：`int` 沒送會變成 `0`，`[Required]` 只檢查 null，所以擋不住。要區分「送 0」和「沒送」→ 改用 `int?` ＋ `[Required]`（≈ TS `quantity?: number` 沒傳是 `undefined`）。
+- **`[ApiController]` 自動行為**：驗證失敗直接回 400 `ValidationProblemDetails`（`errors` 依欄位列出，≈ `form.controls.xxx.errors`），不會進 Action；自動推斷 `[FromBody]`／`[FromRoute]`／`[FromQuery]`；`NotFound()` 等錯誤狀態自動附 ProblemDetails。
+- **Controller**：負責「網址 → 方法」與「把結果包成 HTTP 回應」，不做驗證也不寫 try/catch（SRP）。`ActionResult<T>` ＝ 可能回 `T`，也可能回 `NotFound()`（≈ TS 聯集型別）；`IActionResult` 用在沒有 body 的情況。`[ProducesResponseType]` 只是給 Swagger 的文件，刪掉 API 照樣能動。`{id:int}` 路由約束只比對整數。`nameof(GetById)` 編譯時轉字串，重新命名時會一起改。
+- **例外語法**：`catch` 可依型別分開接，**子類別放上面、`Exception` 放最下面**；自訂例外繼承 `Exception`，`: base(message)` ≈ `super(message)`。
+- **丟例外還是直接回傳**：驗證錯誤 → DTO 自動 400；查無資料 → Service 回 null，Controller `NotFound()`；違反業務規則 → Service `throw BusinessException`；Bug → 不處理，交給 Middleware 回 500。
+- **Middleware 洋蔥模型**（≈ Angular `HttpInterceptor` 的 `next.handle(req).pipe(catchError(...))`、Koa 的 `try { await next() } catch {}`）：每層可在 `next` 前後做事，**`catch` 只接得到 `try` 裡面呼叫的東西**，所以全局例外 Middleware 要放 `Build()` 之後第一個，才能包住其他所有 Middleware。
+- **`MapControllers()` 不是 Middleware**（.NET 6+）：它只把路由登記到對照表（≈ Angular `Routes` 陣列），「執行 Controller」那一步由框架自動加在管線最後面。所以 Middleware 寫在 `Map` 之後，Controller 仍然在它裡面（已實測）。真正的順序問題是：**排在例外 Middleware 前面的其他 Middleware 丟的例外接不到**。
+- **全局例外 Middleware**：`BusinessException` → 用它的 `StatusCode`，訊息可以給使用者看；其他 `Exception` → `LogError` 記完整例外，回應固定「系統忙碌中」，**絕不回傳 `ex.Message`**（可能含密碼、連線字串）。回應格式統一用 `ProblemDetails`（RFC 9457，`application/problem+json`）。
+- **結構化 Log**：`_logger.LogError(ex, "路徑：{Path}", context.Request.Path)`，`{Path}` 是具名佔位符，會存成獨立欄位，不要用 `$""`。
+- **延伸**：.NET 8 內建 `IExceptionHandler` ＋ `AddProblemDetails()` 可做同樣的事；看到時知道和手寫 Middleware 是同一件事。
+
+### 💬 課堂 Q&A 精華
+- **Q1：Controller 那段在做什麼？**
+  - **A**：餐廳比喻：Middleware 是大廳經理（包住整個流程、出事由他處理），Controller 是櫃台（接單、交給廚房、把餐交給客人，不自己煮），Service 是廚房（真正的業務邏輯）。Controller 只做「網址 → 方法」和「回傳狀態碼」，`Ok()`／`NotFound()` ≈ Express 的 `res.status(...).json(...)`。
+- **Q2：全局例外 Middleware 在做什麼？**
+  - **A**：沒有它的話，Service 丟出的 `BusinessException` 沒人接，會變成 500（Development 還會顯示含程式碼的錯誤頁），前端分不出錯誤種類。它用 `try { await _next(context); }` 包住後面所有流程，例外沿著呼叫鏈（Service → Controller → 框架）往外拋，最後被它接住，轉成正確狀態碼＋統一的 ProblemDetails JSON。
+- **Q3：為什麼 statusCode 要寫在 `Response.StatusCode` 和 `ProblemDetails.Status` 兩個地方？**
+  - **A**：`Response.StatusCode` 是 HTTP 協定本身的狀態碼，Angular 靠它決定走 `next` 還是 `error`（`err.status`），沒設就是預設 200，前端會以為成功、Interceptor 也不會觸發。`ProblemDetails.Status` 只是 JSON 裡的副本（`err.error.status`），讓錯誤 JSON 單獨存進 Log 或貼給別人時也看得懂。
+- **Q4：`InvokeAsync` 這個名稱是固定的嗎？**
+  - **A**：是。`UseMiddleware<T>()` 會用反射找名為 `InvokeAsync`（或 `Invoke`）、回傳 `Task`、第一個參數是 `HttpContext` 的 public 方法，這叫 Convention。名稱打錯編譯會過，但程式啟動時就報錯。≈ Angular 靠名稱呼叫 `ngOnInit`。想要編譯器檢查可以實作 `IMiddleware` 介面（≈ `implements OnInit`），但要多註冊 DI，`next` 改從 `InvokeAsync` 參數傳入，實務上較少見。
+- **Q5：Middleware 的建構式也是固定的嗎？**
+  - **A**：只有 `RequestDelegate next` 固定，其他參數依需求從 DI 注入（例如 `ILogger<T>`、`IOptions<T>`）。Middleware 只建立一次，建構式只能放 Singleton；Scoped 服務（例如 DbContext）要放在 `InvokeAsync` 的參數（呼應 1.4 Captive Dependency）。
+- **Q6：新的錯誤類別都要在 Middleware 加 catch 嗎？500 都是 `InvalidOperationException` 嗎？**
+  - **A**：新錯誤繼承 `BusinessException` 就不用加 catch（多型，≈ `instanceof` 父類別也成立）；處理方式不同時才另加，子類別放上面。`Boom()` 裡的 `InvalidOperationException` 只是示範用的 Bug，500 的例外大多是 .NET 或套件自己丟的（`NullReferenceException`、`DbUpdateException`、`TimeoutException`…），可能發生在任何一層，`catch (Exception)` 全部接得住。分類看「原因」不看「哪一層」：使用者違反規則 → 主動丟 `BusinessException`（4xx，給使用者看原因）；程式 Bug → 不主動丟，回 500，只寫 Log。
+- **Q7：`Exception` 只能設定 message 嗎？**
+  - **A**：內建還有 `StackTrace`（`throw` 時自動產生，≈ JS `stack`）、`InnerException`（原始錯誤，≈ JS `cause`，用 `new XxxException("訊息", ex)` 包住底層錯誤，Log 會一起印出）、`Data`。自訂例外是一般 class，屬性沒有限制。實務最值得加的是 **`ErrorCode`**（例如 `"ZONE_SOLD_OUT"`），用 `ProblemDetails.Extensions["errorCode"]` 回給前端，前端用代碼判斷而不是比對中文訊息，也方便做多國語系。
+- **Q8：實務上會用 `new Exception(msg, statusCode)` 嗎？**
+  - **A**：編譯不過，`Exception` 的第二個參數是 `innerException`。直接 `throw new Exception("訊息")` 在舊專案常見但不好：Middleware 分不出業務錯誤和 Bug，全部變成 500（CA2201 規則會提醒）。主流做法是一個自訂基底例外（`BusinessException`／`AppException`）＋依狀態碼分少數子類別（`NotFoundException`、`ConflictException`），細節用 `ErrorCode` 區分。不要用內建例外（如 `KeyNotFoundException`）對應 4xx，會把 Bug 藏成 404。另有 Result Pattern 不用例外處理業務錯誤，本課程不採用。
+- **Q9（驗收）：`RequestCheckMiddleware`（沒帶 `X-Client-Id` 就丟 400 的 `BusinessException`，本身沒有 try/catch）排在 `GlobalExceptionMiddleware` 前面，會怎樣？**
+  - **A**：沒帶 header 時回 500，因為例外是 RequestCheck 丟的，GlobalException 在它裡面還沒開始執行，`try` 根本沒包到。有帶 header 但重複預約則是 409，由 GlobalException 接住，RequestCheck 只看到一個正常的回應經過。修法：GlobalException 放第一個。
+- **Q10（驗收）：順序改正後，以下三個請求的結果？**
+  - **A**：(1) 沒帶 header → 400，RequestCheck 丟出、GlobalException 接住並用 `ex.StatusCode`；(2) Body `{}`（`int? Quantity` 沒送）→ 400，`[ApiController]` 的 DTO 驗證由 `[Required]` 擋下，不經過 GlobalException；(3) `{"quantity": 0}` → 通過驗證，成功。
