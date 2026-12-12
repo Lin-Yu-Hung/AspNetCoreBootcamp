@@ -1,4 +1,5 @@
 
+using Stage1_Lesson.Middlewares;   // ← 檔案最上方加這行
 using Stage1_Lesson.Options;
 using Stage1_Lesson.Services;
 
@@ -22,10 +23,13 @@ builder.Services.AddTransient<TransientTracker>();
 builder.Services.AddScoped<LifetimeReporter>();
 builder.Services.AddSingleton<InMemoryTicketStock>();   // ⚠️ 反面教材：庫存放在 Singleton
 
+builder.Services.AddSingleton<IReservationService, ReservationService>();
+
 // 示範 4（選做實驗）：Captive Dependency，取消註解後在 Development 啟動會直接報錯
 // builder.Services.AddSingleton<CaptiveReportService>();
 
 var app = builder.Build();
+app.UseMiddleware<GlobalExceptionMiddleware>();
 
 // Configure the HTTP request pipeline.
 if (app.Environment.IsDevelopment())
