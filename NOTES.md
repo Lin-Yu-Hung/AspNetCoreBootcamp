@@ -322,7 +322,7 @@
 
 ## 階段一：1.5 RESTful API、DTO 驗證、Swagger 與全局例外 Middleware
 
-> 本節依學員要求只上課程內容、不做實戰作業。Lesson 範例：`ReservationsController`（會議室預約，記憶體＋`lock` 的 Singleton Service）、`BusinessException`、`GlobalExceptionMiddleware`。
+> 課程與驗收先完成，實戰作業另日進行。Lesson 範例：`ReservationsController`（會議室預約，記憶體＋`lock` 的 Singleton Service）、`BusinessException`、`GlobalExceptionMiddleware`。
 
 ### 📌 核心重點與前端對照
 - **RESTful**：URL 是名詞（複數資源），動作交給 HTTP 方法。`GET /api/reservations`、`GET /api/reservations/5`、`POST`、`PUT`、`DELETE`；子資源 `GET /api/events/3/zones`。
