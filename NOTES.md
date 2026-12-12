@@ -362,3 +362,19 @@
   - **A**：沒帶 header 時回 500，因為例外是 RequestCheck 丟的，GlobalException 在它裡面還沒開始執行，`try` 根本沒包到。有帶 header 但重複預約則是 409，由 GlobalException 接住，RequestCheck 只看到一個正常的回應經過。修法：GlobalException 放第一個。
 - **Q10（驗收）：順序改正後，以下三個請求的結果？**
   - **A**：(1) 沒帶 header → 400，RequestCheck 丟出、GlobalException 接住並用 `ex.StatusCode`；(2) Body `{}`（`int? Quantity` 沒送）→ 400，`[ApiController]` 的 DTO 驗證由 `[Required]` 擋下，不經過 GlobalException；(3) `{"quantity": 0}` → 通過驗證，成功。
+- **Q11（作業）：為什麼新增要用 `CreatedAtAction`，不能直接 `Ok()`？**
+  - **A**：資料內容一樣，差在狀態碼和 header。`Ok()` 回 200；`CreatedAtAction(nameof(GetOrderById), new { id = order.Id }, order)` 回 **201 Created** ＋ `Location: /api/orders/1`。① 哪個 Action 查得到它、② 填進那個路由的參數、③ body。功能上 `Ok()` 也能動，但 201＋Location 是 HTTP 標準，前端可以用 `res.status` 分辨「新建」、用 `Location` 導到詳情頁，也是面試標準答案。⚠️ ② 的屬性名稱要和路由的 `{id}` 一樣，否則丟出 `No route matches the supplied values`，回 500，**但訂單其實已經建立了**。
+- **Q12（作業）：201 是在告訴前端怎麼查到新資料嗎？**
+  - **A**：分工不同。201 說「成功，而且建立了新資料」（≈ 訂單成立通知）；`Location` header 說「新資料在哪裡」（≈ 查看訂單的連結）。body 已經帶完整資料，前端通常不用再查一次。
+- **Q13（作業）：建立好不是回 204 No Content 嗎？**
+  - **A**：204 是「成功，但**沒有內容**」，body 必須是空的，常用在 DELETE。新增回 204 的話，前端拿不到後端產生的 `id`、`createdAt`、`paymentDeadline`，所以新增用 201。記法：201 ＝「我建了東西，給你看」，204 ＝「我做完了，沒東西給你看」。
+- **Q14（作業）：參數寫了 `string? errorCode`，為什麼還說沒提供必要參數？**
+  - **A**：C# 的 `?` 寫在型別後面，只代表「可以是 null」（≈ TS `string | null`），**還是必填**。要選填必須給預設值：`string? errorCode = null`（≈ TS `errorCode?: string`）。判斷選填看 `= 預設值`，不是看 `?`。
+- **Q15（作業）：`First` 一定不會回 null 嗎？**
+  - **A**：對。`First` 找不到會丟出 `InvalidOperationException`；`FirstOrDefault` 找不到回預設值（class 是 null、int 是 0，≈ JS `find` 回 `undefined`）。找不到是正常情況（使用者輸入錯票區）→ `FirstOrDefault` ＋ 檢查 null，回 4xx，而且只查一次，不用先 `Any` 再 `First`；找不到代表程式有 Bug（取消訂單時找不到它的票區）→ 用 `First` 讓它丟例外回 500，不要用 `FirstOrDefault(...)!`。
+- **作業 Code Review 重點**：
+  - **路由疊加**：Controller 的 `[Route("api/[controller]")]` 已經是 `api/orders`，方法上只寫後面要接的部分（`{id:int}`、`boom`），沒有就留空 `[HttpGet]`；寫成 `[HttpGet("orders")]` 會變成 `api/orders/orders`。一種資源一個 Controller（票區放 `ZonesController`）。
+  - **扣庫存**：檢查夠不夠之後要真的扣 `Remaining -= quantity`，取消時加回去；`Zone` 是 class，從清單找出來的變數指向同一個物件，改它就是改清單裡的資料。
+  - **回傳內部清單要在 lock 裡複製**：`return _orders.ToList();`。在 Controller 才 `.ToList()` 已經離開 lock，一樣有 Race Condition。
+  - **ProblemDetails 額外欄位只在有值時加入**：`if (errorCode is not null) problem.Extensions["errorCode"] = errorCode;`。
+  - **改完要整張驗收表重跑（回歸測試）**：這次修 A 時誤刪了 `_orders.Add`、又把扣減公式寫錯，只重測修改的那一列不會發現。
