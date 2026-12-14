@@ -378,3 +378,53 @@
   - **回傳內部清單要在 lock 裡複製**：`return _orders.ToList();`。在 Controller 才 `.ToList()` 已經離開 lock，一樣有 Race Condition。
   - **ProblemDetails 額外欄位只在有值時加入**：`if (errorCode is not null) problem.Extensions["errorCode"] = errorCode;`。
   - **改完要整張驗收表重跑（回歸測試）**：這次修 A 時誤刪了 `_orders.Add`、又把扣減公式寫錯，只重測修改的那一列不會發現。
+
+## 階段二：2.1 關聯式資料表設計（PK / FK / 一對多 / 多對多 / Unique）
+
+> 課程與概念驗收先完成（2026-12-14），Lesson 範例與實戰作業延後。本節只講設計觀念與 SQL 約束，沒有實際建表。
+
+### 📌 核心重點與前端對照
+- **為什麼要學**：階段一的 `List<T>` ＋ `lock` 只是假資料庫（重啟消失、多台不共用）。EF Core 只是「用 C# 操作資料表」的工具，**表設計錯了，C# 寫得再漂亮也救不回來**（超賣、重複訂單、改一個欄位要改幾千筆）。
+- **前端對照**：
+
+  | 資料庫 | 前端 / TypeScript | 差別 |
+  |---|---|---|
+  | Table / Row / Column | `interface` ＋ 陣列 / 物件 / 屬性 | TS 型別編譯完就消失；DB 規則對每個寫入者都有效 |
+  | PK | 物件的 `id`（NgRx `selectId`） | DB 保證不重複 |
+  | FK | `zone.eventId` | TS 擋不住指向不存在的 id，DB 會拒絕 |
+  | 正規化 | NgRx `EntityState`（`ids` ＋ `entities`） | 同一份資料只存一處 |
+  | JOIN | `orders.map(o => ({...o, zone: zonesById[o.zoneId]}))` | 把分開存的資料縫回來 |
+  | Unique | 非同步 validator「Email 已被使用」 | 前端檢查有 Race Condition，DB Unique 是最後防線 |
+  | CHECK | `Validators.min(0)` | 在 DB 再擋一次 |
+- **欄位型別（C# ↔ PostgreSQL）**：`int`↔`integer`、`long`↔`bigint`、`string`↔`varchar(n)`／`text`、`decimal`↔`numeric(10,2)`（10 是總位數、2 是小數位）、`bool`↔`boolean`、`DateTime`↔`timestamptz`（寫入用 UTC，2.2 細講）、`Guid`↔`uuid`。金額不用 `float`／`double`（浮點誤差）。
+- **PK**：唯一指到一列，自動帶 NOT NULL ＋ Unique ＋ 索引。常用 `GENERATED ALWAYS AS IDENTITY` 自動遞增（≈ `nextId++`，但 DB 保證不重複）。流水號可被猜，「訂單只能本人看」是授權（3.1）的工作，不是靠 id 難猜。
+- **FK 與一對多（1:N）**：**FK 放在「多」的那一邊，子表存的是「父的 id」**（留言存 `postId`，文章不存留言 id 陣列）。FK 的兩個效果：不准有孤兒（指向不存在的 id 會被拒）、有子資料不准刪父。表格一格只放一個值，FK 也無法檢查陣列，所以不能讓父存 `zoneIds[]`。
+  - 一對一：FK 欄位再加 `UNIQUE`（本專案不用）。
+  - ⚠️ PostgreSQL **不會自動幫 FK 欄位建索引**（2.3 補）。
+- **ON DELETE**：預設（`NO ACTION`，近似 `RESTRICT`）有子資料就拒絕刪除，訂單、票區用這個；`CASCADE` 連子一起刪，只適合沒有獨立價值的關聯列；`SET NULL` 本專案幾乎不用。活動下架用**軟刪除**（加狀態欄位），不真的 `DELETE`。
+- **多對多（N:M）**：要多一張**關聯表**放兩個 FK。純關聯表用複合 PK（例如 `event_artists (event_id, artist_id)`，兩欄合起來不能重複）。**`orders` 就是「使用者 ↔ 票區」的關聯表，只是長成有自己屬性的實體**（`quantity`、`status`、`unit_price`）。
+- **約束：資料庫是最後防線**
+  - `NOT NULL`（漏填）、`UNIQUE`（重複）、`CHECK`（不合理的值，例如 `remaining_qty >= 0`、`quantity > 0`）、`DEFAULT`。
+  - **`CHECK` 只看這一列自己的值；`UNIQUE` 要跟整張表其他列比較**（≈ `Validators.min(0)` vs `Set` 去重）。所以「Email 不能重複」只能用 `UNIQUE`。
+  - **程式的 if 擋不住併發**：「查 Email → 判斷 → INSERT」不是原子操作，兩個請求同時進來都會看到「沒人用」。`UNIQUE` 在資料庫裡是原子的，第二個 INSERT 會被拒絕。**if 負責友善訊息，Unique 負責資料真的不會壞。**
+  - `CHECK (remaining_qty >= 0)` 是庫存的安全網（有 bug 時超賣會變成報錯而不是悄悄多賣），但**真正防超賣的寫法在 2.4**。
+  - **會變動的商業規則（限購幾張）放設定檔（1.3），不要寫死在 DB 的 CHECK**；CHECK 只放「永遠成立」的不變式。
+- **正規化**：一張大表複製所有資料會有三種異常：**更新異常**（場地改了要改幾千筆）、**不一致**（「搖滾區」與「搖滾 區」）、**新增／刪除異常**（沒有訂單就沒地方存活動）。解法：每個事實只存一處，其他地方只存 id。
+- **快照（反正規化的合理例外）**：`orders.unit_price` 複製「下單當下的價格」。**引用**＝會變、而且該跟著變的資料（存 id）；**快照**＝歷史事實、不該被改寫的資料（複製一份）。≈ 購物車的 `priceAtAdd`。
+- **取捨**：`orders` 不放 `event_id`，從 `zone_id` 就查得到活動；多放一份有「票區屬於 A、訂單卻寫 B」的不一致風險（FK 只檢查 id 存在，不檢查兩者一致）。真的查詢吃力才考慮冗餘欄位（5.1／5.3）。
+- **搶票系統用途**：活動／票區／訂單三張表決定 2.4 防超賣與 5.3 限購、防重複下單怎麼寫。
+- **面試角度**：金額為什麼不用 float？要不要用外鍵（大型分散式系統有時不用，代價是一致性自己扛）？訂單為什麼存當下價格？只靠程式 if 檢查重複行不行？軟刪除 vs 硬刪除？
+
+### 💬 課堂 Q&A 精華
+- **Q1：`interface TicketZone { eventId }` 與 `interface Event { zoneIds[] }` 中，誰是子誰是父？**
+  - **A**：`Event` 是父（一），`TicketZone` 是子（多）。子身上存的不是「子的 id」，而是**父的 id**（`ticket_zones.event_id`）。查「活動 1 有哪些票區」就是找 `event_id = 1` 的所有列。≈ 留言存 `postId`，文章不用存留言 id 陣列。
+- **Q2（驗收 1a、1b）：一張大表複製所有資料會出什麼問題？怎麼拆？**
+  - **A**：還沒有訂單就沒地方存活動（新增異常）；改活動名稱要改 n 筆（更新異常）。拆成 `users`、`events`、`ticket_zones`（`event_id` FK）、`orders`（`user_id`、`zone_id` FK）。學員的設計 `orders` 多放了 `event_id`，可從票區推得，有不一致風險，屬於取捨，不算錯。
+- **Q3（驗收 1c、補考 1）：主辦方把票價 3800 調成 4200，一個月後查歷史訂單（買 2 張）顯示多少？`amount` 存在 `orders` 還是即時算？**
+  - **A**：顯示 7600。訂單是歷史事實，金額在**下單當下**由 C# 用當時的 `price × quantity` 算好，存進 `orders`，之後不重算。若改成即時從票區查，調價後歷史訂單會變成 8400。第一次作答「不用／即時從票區查」前後矛盾（選項選反），補考通過。
+- **Q4（驗收 2）：註冊 API「先查 Email 沒人用才新增」，兩個請求同時進來會怎樣？該怎麼擋？回什麼狀態碼？**
+  - **A**：兩個請求的 `if` 都看到「沒人用」，各自 INSERT，最後有兩筆相同 Email（查→判斷→寫入不是原子）。要在 `users.email` 設 `UNIQUE`，第二個 INSERT 會被資料庫拒絕（`duplicate key value violates unique constraint`），資料表只有一列。API 回 **409 Conflict**（C# 怎麼接住這個錯誤，5.3 再教）。
+- **Q5（補考）：`quantity` 不能 ≤ 0、`email` 不能重複，各用什麼約束？為什麼不能互換？**
+  - **A**：`quantity` 用 `CHECK`、`email` 用 `UNIQUE`。`CHECK` 只看得到自己那一列的資料，看不到別人的列，所以無法檢查跨列的重複；`UNIQUE` 會拿新資料去比對整張表。第一次把 email 答成 `CHECK`，補通後通過。
+- **Q6（補考）：為什麼是 409，不是 400 或 500？**
+  - **A**：400 是使用者操作／格式錯誤，500 是伺服器非預期錯誤，409 是「請求本身沒問題，但與資源目前狀態衝突」（這個 Email 已經有人註冊）。

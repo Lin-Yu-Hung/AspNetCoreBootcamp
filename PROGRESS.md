@@ -28,7 +28,7 @@
   - [x] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）（已通過驗收 ✅）
   - [x] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware（已通過驗收 ✅）
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
-  - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）（**進行中，2026-12-14**：學員要求只上課不實作，講義已上完；概念驗收題待答，Lesson 範例與作業延後。延後不等於跳過）
+  - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）（已通過驗收 ✅，2026-12-14；僅課程與概念驗收，Lesson 範例與作業延後，延後不等於跳過）
   - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1
   - [ ] `2.3` Transaction 交易一致性、Index 索引與 EXPLAIN
   - [ ] `2.4` 併發控制與防超賣（Race Condition、條件式原子 UPDATE、樂觀鎖 `xmin`、`FOR UPDATE` 概念、`Task.WhenAll` 併發壓測）
@@ -75,6 +75,10 @@
     - 作業：`Stage1_Homework` 的演唱會訂單 API（`OrdersController`／`ZonesController`、`IOrderService`／`OrderService`（Singleton＋lock，A=10／B=3／C=0）、`CreateOrderRequest`（`int? Quantity`）、`OrderDto`／`ZoneDto`／`Zone`、`BusinessException`（StatusCode＋ErrorCode）、`GlobalExceptionMiddleware`（ProblemDetails＋`Extensions["errorCode"]`）），驗收表 19 列第 4 輪全數通過。教練預先建好檔案骨架（備忘 9 第一次執行）。
     - ✅ 作業進步：`int?`＋`[Required]` 一次寫對（第 7 列正確區分「必填」與「範圍」）；DI 註冊型別正確（弱點 (d) 改善）；能依 review 逐項修正（重複判斷改成 Email＋票區、errorCode 只在有值時加入、複本移到 lock 內）。
     - ⚠️ 作業盲點（已修正）：(1) **Controller `[Route]` 與方法路由疊加**，第 1 輪 `api/orders/orders`、第 3 輪 `api/zones/zones`，同一個錯出現兩次；(2) 下單沒扣庫存 → 超賣，修正時又誤刪 `_orders.Add`、扣減寫成 `Remaining -= (Remaining - Quantity)`（改 A 修出 B，沒有回歸測試）；(3) 以為 C# `string?` 參數就是選填，已釐清 `?` 只代表可為 null，選填要 `= 預設值`（≈ TS `?`）；(4) `First`／`FirstOrDefault` 差異（找不到丟例外 vs 回預設值）、以及何時讓它丟例外；(5) 整份作業 3 輪都沒附實測結果（弱點 (b)）。
+  - `2.1`（2026-12-14 通過，僅課程與概念驗收；Lesson 範例與作業延後）：已教欄位型別（C# ↔ PostgreSQL，金額用 `numeric(10,2)`）、PK、FK（放在「多」的那邊、子表存父的 id）、一對多／一對一／多對多（關聯表，`orders` 是長成實體的關聯表）、ON DELETE（預設拒絕、`CASCADE`、軟刪除）、`NOT NULL`／`UNIQUE`／`CHECK`／`DEFAULT`、DB 是最後防線（註冊 Email 的 Race Condition → `UNIQUE`）、會變動的商業規則不寫死在 `CHECK`、正規化（更新／新增／刪除異常）與價格快照、FK 不會自動建索引（2.3 補）。尚未實作，Q&A 已寫入 NOTES。
+    - ✅ 進步：能自己舉出新增異常與更新異常，並用 FK 拆表（三個 FK 第一次就放在「多」的那邊）；補考時分得清 `CHECK`（只看自己那列）與 `UNIQUE`（比對全表）；`400`／`409`／`500` 的區分講得清楚。
+    - ⚠️ 盲點（已補考通過）：(1) 第 1 題 (c) 答「不用／即時從票區查」前後矛盾（結論對、選項選反），補考答 7600＋歷史事實＋存在 `orders`；(2) 第 2 題 (b) 答 `CHECK`（應為 `UNIQUE`），補通「`CHECK` 只看自己那列」後通過；(3) **弱點 (c) 再現**：驗收時沒講結果與原因，補考 2(a) 明問「為什麼不能互換」仍只給結論，追問一次才答出；(4) 設計題 `orders` 多放 `eventId`（可從票區推得，有不一致風險），已說明是取捨；(5) 一開始把「子的 id」與「存在子身上的父的 id」搞混，已釐清。
+    - 教練自省：講義中 PostgreSQL 的錯誤訊息格式憑文件寫成，當天 Docker Desktop 沒開所以沒實測，已標為「示意」；Lesson 實作時以實際輸出為準（備忘 8）。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
@@ -91,6 +95,8 @@
        - (c) 只給結論不說原因：**仍待加強**。1.5 驗收結論多半對，但原因常是錯的或缺漏（例如說錯誰接住例外），要追問才補齊。
        - (d) DI key 與注入型別不一致：**已改善**。1.5 作業 `AddSingleton<IOrderService, OrderService>()` 一次寫對，Middleware 位置也正確。
        - 加強方式：2.1 起作業驗收條件明列 0／null／沒送 的案例，並要求附 Swagger 實測結果（a、b）；驗收題作答格式固定為「結論／原因／流程（誰做了什麼）」，原因缺漏直接追問（c）；有 DI 註冊的作業，Code Review 第一項先核對 `Add*<介面, 實作>`（d）。若學員之後真的要跳過作業，至少在驗收題放一題實作細節題，避免 (b)(d) 長期無法觀察。
+     - **2.1 中途觀察（2026-12-14）**：(a) 設計題的邊界／關係判斷良好，FK 方向一次寫對；(c) **仍出現**（驗收漏講結果與原因、補考 2(a) 明問原因仍只給結論，追問才答出），之後驗收題要把「請說明原因」寫成獨立一小題；(b)(d) 本節沒有作業，待 Lesson／作業時觀察。
      - **下一次盤點：2.3 過關後（第 12 節）**，屆時檢查 (a)(b)(c)(d) 是否改善。
   8. **驗收題需要的程式碼要完整附在題目內、題目前提要先驗證**（1.5 教訓）：題目用到的自訂類別（例如 Middleware）要附完整程式碼，不能只用文字描述行為；涉及框架執行順序等不確定的行為，出題前先用 scratchpad 小專案實測。
   9. **作業檔案骨架由教練先建好**（1.5 學員要求：做作業時花太多時間建檔）：出作業時，教練先在 `StageX_Homework` 建好資料夾與檔案（namespace、類別／介面／record 宣告、using、Controller 的 `[ApiController]`／`[Route]`，內容只留 TODO 註解指向規格），並先 build 確認通過；**邏輯、屬性、方法簽章與 `Program.cs` 的 DI 註冊仍由學員自己寫**（用來觀察弱點 (d)）。另外，學員說「今天不想做作業」是**延後**，不是跳過；要確認意思再寫進進度。
+  10. **2.1 的 Lesson 範例與作業延後**（2026-12-14，學員說「今天只上課、不做實作」）：2.1 已通過概念驗收並勾選，但 Lesson 範例（預計在 DBeaver 手動建表，親手觸發 FK／`UNIQUE`／`CHECK` 的錯誤）與作業都還沒做。**下次對話開頭先問學員**：要先補做 2.1 的 Lesson／作業，還是直接進 2.2。補做前先確認 Docker Desktop 已啟動、`bootcamp-postgres` 容器在跑（2026-12-14 檢查時 Docker 沒開）；作業依備忘 9 先建骨架，驗收條件依第 2 次盤點的加強方式明列 0／null／沒送的案例，並要求附 Swagger 或 DBeaver 的實測結果。
