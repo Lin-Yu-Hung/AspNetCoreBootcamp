@@ -428,3 +428,37 @@
   - **A**：`quantity` 用 `CHECK`、`email` 用 `UNIQUE`。`CHECK` 只看得到自己那一列的資料，看不到別人的列，所以無法檢查跨列的重複；`UNIQUE` 會拿新資料去比對整張表。第一次把 email 答成 `CHECK`，補通後通過。
 - **Q6（補考）：為什麼是 409，不是 400 或 500？**
   - **A**：400 是使用者操作／格式錯誤，500 是伺服器非預期錯誤，409 是「請求本身沒問題，但與資源目前狀態衝突」（這個 Email 已經有人註冊）。
+
+### 🛠 2.1 補做：Lesson（DBeaver 手動建表）與作業
+
+> Lesson（2026-12-15）：會議室預約情境，在 DBeaver 手動建 `rooms`／`members`／`bookings`／`equipments`／`room_equipments`，最後 `DROP` 清理。作業（2026-12-16）：搶票 5 張表，檔案在 `Stage2/Stage2_Homework/sql/`（`2.1_schema.sql`、`2.1_verify.sql`）。
+
+#### 📌 實作重點
+- **環境**：PostgreSQL 在 Docker 容器 `bootcamp-postgres`，DBeaver 只是客戶端，連 `localhost:5432`（`-p 外:內`）；資料存在 Volume，容器刪掉資料還在。Docker 沒啟動，DBeaver 就連不上。
+- **DBeaver 介面**：左上資料庫導覽器（結構快照，建表後要 `F5`）、上方工具列（`自動` ＝自動提交、目前連線與 schema）、中間 SQL 編輯區、下方結果面板（≈ Postman 的 Response）。`Ctrl + Enter` 只執行游標所在那一句（選取一段就只執行選取的），`Alt + X` 執行整份腳本。`SELECT` 回表格，`INSERT／UPDATE／DELETE` 回統計資料，被擋時回紅色錯誤。
+- **實務怎麼建表**：正式專案用 Migration（版本化的 schema 變更，隨程式碼進 git、CI/CD 套用，不手動改正式資料庫），GUI 與手寫 SQL 多用在本機探索與除錯。2.2 的 EF Core 走 Code First，最後送出的還是 `CREATE TABLE`。
+- **新語法**：`INSERT INTO 表 (欄位) VALUES (...)`（字串用**單引號**）、`SELECT * FROM`、`DELETE FROM 表 WHERE 條件`（**沒寫 `WHERE` 會刪光整張表**；SQL 的等於只用一個 `=`）、`JOIN 表 別名 ON 條件`、`AS` 改名、`DROP TABLE`（刪表，不是刪資料列）、`DEFAULT now()`、`boolean`／`true`。
+- **序列（sequence）**：`IDENTITY` 每次 `INSERT` 先領號碼、之後才檢查約束，失敗也用掉號碼，**不會倒退**（避免大家搶號碼要排隊）。`id` 只保證不重複，不保證連續；手動給 `GENERATED ALWAYS` 的 id 會在發號前被拒。
+- **讀約束錯誤的三個位置**：哪張表、約束名稱（PostgreSQL 預設命名：`表_欄位_key`／`_check`／`_fkey`／`_pkey`）、`DETAIL` 的值。PK 重複會寫成 `unique constraint`（PK 底層是唯一索引）。沒取名的跨欄位 `CHECK` 叫 `表_check`。
+- **同一條 FK 管兩個方向**：子不能指向不存在的父（`is not present in table`）、父在還有子指著時不能刪（`is still referenced from table`）。
+- **`ON DELETE`**：預設拒絕（財務、稽核紀錄）；`CASCADE` 用在沒有獨立價值的多對多對照列（`room_equipments`）。複合 PK `PRIMARY KEY (a, b)` 是兩欄合起來唯一。
+- **刪表順序**：先子後父；父表被依賴時 `DROP TABLE` 會報 `2BP01`（`DROP ... CASCADE` 會連依賴的約束一起刪，容易誤傷，先不用）。
+- **`timestamptz` vs `timestamp`**：`timestamptz` 存絕對時間點（內部 UTC），顯示時依連線時區換算（同一筆在 `+0800` 顯示 09:00、在 UTC 顯示 01:00）；`timestamp` 只存字面數字、沒有時區意義。付款期限、開賣時間要比較先後，所以用 `timestamptz`。DBeaver 的自動補全會把 `timestamp` 排在前面，補全後要回頭確認型別。
+
+#### 💬 課堂 Q&A 精華（Lesson）
+- **Q1：一般建表都用 SQL 還是 GUI？** **A**：正式專案用 Migration；GUI 與手寫 SQL 多用在本機探索、除錯、效能調校。GUI 建表背後也是產生 SQL。面試答法：「用 Migration 做版本控制，隨程式碼 review 與部署，正式環境不手動改表。」
+- **Q2：現在是資料庫在 Docker、我用 DBeaver 操作對嗎？** **A**：對。截圖的 `version` 顯示 `linux-musl／Alpine`，證明資料庫跑在容器的 Linux 裡；DBeaver 關掉資料庫還在，Docker 停了 DBeaver 就連不上。ASP.NET Core 之後也是另一個客戶端，連同一個 `bootcamp_db`。
+- **Q3：為什麼第三個會議室 `id` 是 5 不是 2？** **A**：序列領了號碼就不倒退，失敗的 `INSERT` 也算（唯一性、`CHECK`、`NOT NULL` 各用掉一個；手動給 id 在發號前就被拒，不算）。
+- **Q4：`SELECT *` 時沒給 `status`，為什麼看得到 `Pending`？** **A**：`SELECT *` 取全部欄位；`NOT NULL` 欄位 `INSERT` 沒給值時由 `DEFAULT` 補上。拿掉 `DEFAULT` 但留 `NOT NULL` 會報 `NOT NULL` 錯；連 `NOT NULL` 都沒有則悄悄存成 `NULL`（不報錯，更危險）。
+- **Q5：`r.name AS room` 為什麼要 `AS`？** **A**：兩張表都有 `name`，不改名結果會有兩欄同名，分不出來源。
+- **Q6：VS Code 寫 SQL 有沒有輔助？** **A**：SQL 語法上色、片段、PostgreSQL 擴充套件、格式化工具；最直接的是貼進 DBeaver 執行，錯誤訊息就是檢查工具。不用背語法，知道概念、需要時查文件，從已寫過的表複製修改。
+
+#### 💬 作業 Q&A 與 Code Review
+- **Q7：`CREATE TABLE` 的最後一個欄位後面為什麼不能有逗號？** **A**：逗號是「分隔」欄位，不是每行結尾；SQL 不允許尾逗號（和 JS／TS 不同）。每一句要以 `;` 結尾，否則 `Alt + X` 會把兩句黏在一起。
+- **Q8：`type "timestampz" does not exist`（`42704`）？** **A**：型別拼錯（`timestamptz` ＝ timestamp ＋ tz）。`Position` 是從語句開頭算起的字元位置。`Alt + X` 逐句執行，出錯前的表可能已建好，重跑前要先 `DROP`。
+- **Q9（作業）：`order_logs.order_id` 為什麼不用 `ON DELETE CASCADE`？** **A**：`order_logs` 是稽核紀錄，加了 `CASCADE`，訂單被刪時 log 一起消失，客訴時「死無對證」。預設拒絕會擋下刪除，逼你改用 `Cancelled` 狀態。通則：預設拒絕，`CASCADE` 通常用在多對多對照表。（第一次誤以為 `CASCADE` 會影響 `orders` 其他關聯，方向搞反：`CASCADE` 是父往子連動。）
+- **Q10（作業）：`orders` 沒有 `event_id`，怎麼查訂單屬於哪場活動？好處？** **A**：訂單 → `zone_id` → `ticket_zones.event_id`（三表 JOIN）。好處：避免「兩個 `event_id` 都存在但互相矛盾」，FK 只檢查 id 存在、不檢查一致，所以資料只存一處（≈ Vue `computed`，能算出來的不要另存一份）。
+- **作業 Code Review 重點**：
+  - **邊界**：`CHECK (total_qty > remaining_qty)` 少等號，剛上架（100／100）的資料會被擋；`quantity >= 0` 該是 `> 0`。
+  - **逐行對照規格**：`events.role`（複製後沒改成 `is_active`）、`venue` 寫成 100、`create_at` 少 `d`、`created_at` 用 `timestamp`。驗收腳本只測行為，抓不到欄位名與型別。
+  - **以檔案為準**：改檔案、存檔、再貼進 DBeaver 執行，不要在 DBeaver 裡改完忘記改回檔案。
