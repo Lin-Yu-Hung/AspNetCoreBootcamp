@@ -28,8 +28,8 @@
   - [x] `1.4` DI 三種生命週期（Scoped / Transient / Singleton）與陷阱（Singleton 共用狀態的併發問題）（已通過驗收 ✅）
   - [x] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware（已通過驗收 ✅）
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
-  - [ ] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）（已通過驗收 ✅，2026-12-14；Lesson 範例 2026-12-15 完成；作業 2026-12-16 完成，驗收表 16 列全數通過）
-  - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1
+  - [x] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）（已通過驗收 ✅，2026-12-14；Lesson 範例 2026-12-15 完成；作業 2026-12-16 完成，驗收表 16 列全數通過）
+  - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1（🔄 目前進行中，2026-12-17 開始講解）
   - [ ] `2.3` Transaction 交易一致性、Index 索引與 EXPLAIN
   - [ ] `2.4` 併發控制與防超賣（Race Condition、條件式原子 UPDATE、樂觀鎖 `xmin`、`FOR UPDATE` 概念、`Task.WhenAll` 併發壓測）
 - **階段三：登入授權與外部服務串接**（`Stage3_Lesson` / `Stage3_Homework`）
