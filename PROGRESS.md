@@ -29,7 +29,7 @@
   - [x] `1.5` RESTful API、DTO 驗證（下單數量 1～4）、Swagger 與全局例外 Middleware（已通過驗收 ✅）
 - **階段二：資料庫設計與 EF Core 操作**（`Stage2_Lesson` / `Stage2_Homework`）
   - [x] `2.1` 關聯式資料表設計（一對多、多對多、PK/FK、Unique；活動／票區／訂單）（已通過驗收 ✅，2026-12-14；Lesson 範例 2026-12-15 完成；作業 2026-12-16 完成，驗收表 16 列全數通過）
-  - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1（🔄 目前進行中，2026-12-17 開始講解）
+  - [ ] `2.2` EF Core CRUD、Migration、AsNoTracking() 與防 N+1（🔄 目前進行中，2026-12-17 開始講解；進度見教練備忘 `2.2`）
   - [ ] `2.3` Transaction 交易一致性、Index 索引與 EXPLAIN
   - [ ] `2.4` 併發控制與防超賣（Race Condition、條件式原子 UPDATE、樂觀鎖 `xmin`、`FOR UPDATE` 概念、`Task.WhenAll` 併發壓測）
 - **階段三：登入授權與外部服務串接**（`Stage3_Lesson` / `Stage3_Homework`）
@@ -86,6 +86,13 @@
     - 作業（2026-12-15 出題、12-16 通過）：`Stage2/Stage2_Homework/sql/2.1_schema.sql`（教練建好骨架，學員自己寫 5 張表 `users`／`events`／`ticket_zones`／`orders`／`order_logs`）＋ `2.1_verify.sql`（教練提供的種子資料與驗收語句，驗收表 16 列）＋ 兩題書面題。教練已用參考解答在臨時表實測驗收腳本。
     - ✅ 作業進步：FK、`UNIQUE (event_id, name)`、`CHECK`、`DEFAULT` 寫法大多一次寫對；review 後 7 處不符規格都已修好；書面題第 1 題最後歸納出「預設拒絕刪除，`CASCADE` 用在多對多對照表」；第 2 題最後用自己的話講出「兩個 `event_id` 都存在但互相矛盾，FK 檢查不出來」。
     - ⚠️ 作業盲點（已修正）：(1) **邊界錯誤再現（弱點 a）**：`CHECK (total_qty > remaining_qty)` 少等號、`quantity >= 0` 該是 `> 0`；(2) **沒對照規格（弱點 b）**：`events.role` 複製 `users` 後沒改成 `is_active`、`venue` 寫成 100、`create_at` 少 `d`、`created_at` 用 `timestamp`／拼成 `timestampz`；驗收腳本抓不到欄位名與型別，只能靠逐行對照；(3) 弱點 (b) 持續：沒貼驗收結果（教練在臨時表代跑）、DBeaver 改好但檔案沒同步（以檔案為準）；(4) 書面題第 1 題第一次把 `CASCADE` 方向搞反（「影響 `orders` 其他關聯」），第 2 題把 FK 的好處（防孤兒）當成不放 `event_id` 的好處，教練補講後答對；(5) 依賴 DBeaver 補全選到 `timestamp`，補全不會對照規格。
+  - `2.2`（🔄 進行中，2026-12-17 第一次上課，尚未過關）：
+    - **已完成**：2.1 舊的 5 張作業表已 `DROP`（SQL 仍在 `Stage2_Homework/sql/2.1_schema.sql`）；ORM／Entity／`DbSet`／`DbContext`／Migration 觀念（`add` 只產檔、`database update` 才改資料庫）；Scoped 防的是「不同資料互相牽連」、防不了「同一列的 Lost Update」（留給 2.4）；裝 `dotnet-ef 8.0.34` 與 Npgsql／Design 套件（教練代裝）；`Stage2_Lesson` 已有 `Entities/Event.cs`、`TicketZone.cs`、`Data/AppDbContext.cs`（含 Fluent API：`HasPrecision(10,2)`、`OnDelete(Restrict)`）、連線字串（`appsettings.Development.json`）、`AddDbContext`、`Migrations/..._InitialCreate`，且已 `database update`。
+    - **資料庫現況**：`bootcamp_db` 的 `public` 有 `Events`、`TicketZones`、`__EFMigrationsHistory`（EF 慣例大駝峰命名，無資料）。
+    - **還沒教**：CRUD（`Add`／`SaveChangesAsync`／`FindAsync`／`Where`／`Remove`）、Change Tracking 與 `AsNoTracking()`、N+1 與 `Include`、統一命名風格（蛇形）、Lesson 範例 Controller、作業、驗收題。下次從 **3-11 CRUD** 接續（先確認 Docker 有開）。
+    - ✅ 本次觀察：主動挑戰教材（指出「先改再驗證」的例子不合理、追問 `HasForeignKey` 與慣例重複、追問型別推論）；這次有貼 build／Migration／`database update` 的實測輸出，弱點 (b) 有改善。
+    - ⚠️ 本次盲點：(1) 弱點 (b) 再現：`Program.cs` 改了沒存檔就說錯誤（編輯器沒重新載入套件資訊，教練用 Git 狀態查出）；(2) 弱點 (c)：回答 Scoped 題第一次只給結論，補問後才說出情境與原因；(3) 一度以為 Scoped 能讓「兩人改同一份資料」不出錯，已釐清是兩層不同問題。
+    - 教練自省：(1) 例子「A 先改屬性再驗證」不合理，已道歉改成「多步驟中途 `SaveChanges` 失敗」；(2) 講 Scoped 時沒先分清「記憶體層」與「資料庫層」兩種 Race Condition，造成學員連問三次；之後講 Scoped 先畫出這兩層。學員偏好：**安裝工具／套件請教練直接代裝**，但要先講清楚在裝什麼。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
   2. **先介紹在做什麼，再給指令**：給任何 CLI 指令或程式碼前，先拆解說明目的與每個參數的意義，不一口氣丟一大串指令叫學員直接複製貼上。
