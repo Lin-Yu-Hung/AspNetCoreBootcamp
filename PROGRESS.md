@@ -89,9 +89,14 @@
   - `2.2`（🔄 進行中，2026-12-17 第一次上課，尚未過關）：
     - **已完成**：2.1 舊的 5 張作業表已 `DROP`（SQL 仍在 `Stage2_Homework/sql/2.1_schema.sql`）；ORM／Entity／`DbSet`／`DbContext`／Migration 觀念（`add` 只產檔、`database update` 才改資料庫）；Scoped 防的是「不同資料互相牽連」、防不了「同一列的 Lost Update」（留給 2.4）；裝 `dotnet-ef 8.0.34` 與 Npgsql／Design 套件（教練代裝）；`Stage2_Lesson` 已有 `Entities/Event.cs`、`TicketZone.cs`、`Data/AppDbContext.cs`（含 Fluent API：`HasPrecision(10,2)`、`OnDelete(Restrict)`）、連線字串（`appsettings.Development.json`）、`AddDbContext`、`Migrations/..._InitialCreate`，且已 `database update`。
     - **資料庫現況**：`bootcamp_db` 的 `public` 有 `Events`、`TicketZones`、`__EFMigrationsHistory`（EF 慣例大駝峰命名，無資料）。
-    - **還沒教**：CRUD（`Add`／`SaveChangesAsync`／`FindAsync`／`Where`／`Remove`）、Change Tracking 與 `AsNoTracking()`、N+1 與 `Include`、統一命名風格（蛇形）、Lesson 範例 Controller、作業、驗收題。下次從 **3-11 CRUD** 接續（先確認 Docker 有開）。
+    - **2026-12-21 第二次上課已完成**：CRUD（`Add`／`SaveChangesAsync`／`FindAsync`／`Remove`，Id 由 DB 產生並回填、序列不倒退）、Change Tracking（改屬性＋`SaveChanges` 才 `UPDATE`、漏寫 `SaveChanges` 是安靜的失敗）、`Where`／`OrderBy` 組 `IQueryable` 延遲執行、`AsNoTracking()`（只讀才加；`FindAsync` 不能接它）、`AnyAsync` vs `FindAsync` vs `FirstOrDefaultAsync`（差在回傳什麼、是否追蹤）、終端機看 EF SQL（`Microsoft.EntityFrameworkCore.Database.Command`）。Lesson 範例：`EventsController`（Create／GetAll 含篩選／GetById／Update／Delete／CreateZone）、`Dtos/`。DB 現況：`Events` 剩 Id 2、3，`TicketZones` 3 筆。
+    - **進行中（3-14 N+1）**：已出 `with-zones-n1` 與 `with-zones-include` 兩個端點（學員需自己建 `ZoneDto`、`EventWithZonesDto` 與兩個方法）與預測題（2 個活動：壞版本幾條 SQL、好版本幾條、100 場時差異），**學員尚未回報實測與預測**。下次先請學員回報，再講 `Include` 的 JOIN、導覽屬性不自動載入（空 List 不報錯）、`Select` 投影替代方案。
+    - **還沒教**：統一命名風格（蛇形）、`Include` 實測驗證、作業、驗收題。作業需求要寫明驗收條件。
+    - **待確認**：`GetById` 學員說已改成 `AsNoTracking().FirstOrDefaultAsync`，但檔案仍是 `FindAsync`（可能沒存檔），下次開頭先確認。
     - ✅ 本次觀察：主動挑戰教材（指出「先改再驗證」的例子不合理、追問 `HasForeignKey` 與慣例重複、追問型別推論）；這次有貼 build／Migration／`database update` 的實測輸出，弱點 (b) 有改善。
     - ⚠️ 本次盲點：(1) 弱點 (b) 再現：`Program.cs` 改了沒存檔就說錯誤（編輯器沒重新載入套件資訊，教練用 Git 狀態查出）；(2) 弱點 (c)：回答 Scoped 題第一次只給結論，補問後才說出情境與原因；(3) 一度以為 Scoped 能讓「兩人改同一份資料」不出錯，已釐清是兩層不同問題。
+    - ⚠️ 第二次上課盲點：(1) 預測題「漏寫 `SaveChanges` 時 `PUT` 回應是新是舊」答成舊的（實為新，因回應讀記憶體物件），補考「另一個 GET」答對（Scoped、各有 `DbContext`）；(2) 弱點 (c) 仍在，預測題原因簡略；(3) 學員表示**不想逐項貼實測結果**，改由教練唯讀查 DB 與程式碼核對（備忘 12）；(4) 對 `AnyAsync`／`FindAsync` 差異與「是否追蹤」連問數次才通，已改用「回傳什麼」重講。
+    - 教練自省（第二次上課）：說 `Contains` 翻成 `LIKE` 沒有實測，已更正為「看終端機」；`AnyAsync` 第一輪講太繞，應直接講「差在回傳什麼」。
     - 教練自省：(1) 例子「A 先改屬性再驗證」不合理，已道歉改成「多步驟中途 `SaveChanges` 失敗」；(2) 講 Scoped 時沒先分清「記憶體層」與「資料庫層」兩種 Race Condition，造成學員連問三次；之後講 Scoped 先畫出這兩層。學員偏好：**安裝工具／套件請教練直接代裝**，但要先講清楚在裝什麼。
 - **教練教學備忘**：
   1. 學員偏好「先完整教透語法與範例，再出作業」，**嚴禁**在作業或提示中偷渡教材尚未講解的語法或 API。
@@ -114,4 +119,5 @@
   8. **驗收題需要的程式碼要完整附在題目內、題目前提要先驗證**（1.5 教訓）：題目用到的自訂類別（例如 Middleware）要附完整程式碼，不能只用文字描述行為；涉及框架執行順序等不確定的行為，出題前先用 scratchpad 小專案實測。
   9. **作業檔案骨架由教練先建好**（1.5 學員要求：做作業時花太多時間建檔）：出作業時，教練先在 `StageX_Homework` 建好資料夾與檔案（namespace、類別／介面／record 宣告、using、Controller 的 `[ApiController]`／`[Route]`，內容只留 TODO 註解指向規格），並先 build 確認通過；**邏輯、屬性、方法簽章與 `Program.cs` 的 DI 註冊仍由學員自己寫**（用來觀察弱點 (d)）。另外，學員說「今天不想做作業」是**延後**，不是跳過；要確認意思再寫進進度。
   10. **2.1 全部完成**（2026-12-14 先上課與概念驗收，12-15 補 Lesson，12-16 作業通過）。下一節 2.2 需要 Docker Desktop 啟動、`bootcamp-postgres` 在跑；`bootcamp_db` 的 `public` 目前有作業建的 5 張表（`users`／`events`／`ticket_zones`／`orders`／`order_logs`，無資料），2.2 用 EF Core Migration 前要先決定怎麼處理（刪掉或改用新 schema）。學員在 2.1 作業時多次沒貼實測結果，2.2 起請在作業需求明寫「沒貼結果不 review」。
+  12. **實測結果由教練優先自己核對**（2026-12-21，學員明說不想逐項貼）：能從 DB（`docker exec bootcamp-postgres psql ...` 唯讀 SELECT）與程式碼推得的，教練直接查；查不出的（狀態碼、終端機 SQL）只請學員貼最關鍵的一條。結果與預期不符時才請學員貼。預測題照常要學員先答。
   11. **題目要寫明「哪一句 SQL／程式、看哪個畫面」，並介紹新工具的介面**（2.1 Lesson 教訓）：問「沒填 `status` 結果是什麼」沒說是 `INSERT` 還是 `SELECT`，學員合理地讀成另一個意思；介紹 DBeaver 時沒先導覽畫面各區就叫學員按快捷鍵。出題時指明語句與要看的結果；第一次使用某個工具時先給畫面導覽。
