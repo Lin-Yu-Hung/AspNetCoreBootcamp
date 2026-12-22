@@ -103,4 +103,37 @@ public class EventsController : ControllerBase
 
         return Ok(new { zone.Id, zone.Name, zone.Price, zone.TotalQty, zone.RemainingQty });
     }
+    [HttpGet("with-zones-n1")]
+    public async Task<ActionResult<List<EventWithZonesDto>>> GetWithZonesN1()
+    {
+        var events = await _db.Events.AsNoTracking().OrderBy(e => e.Id).ToListAsync();
+        var result = new List<EventWithZonesDto>();
+
+        foreach (var e in events)   // 等於 TS 的 for (const e of events)
+        {
+            var zones = await _db.TicketZones.AsNoTracking()
+                .Where(z => z.EventId == e.Id)
+                .Select(z => new ZoneDto(z.Id, z.Name, z.Price, z.RemainingQty))
+                .ToListAsync();
+
+            result.Add(new EventWithZonesDto(e.Id, e.Title, zones));
+        }
+
+        return Ok(result);
+    }
+
+    [HttpGet("with-zones-include")]
+    public async Task<ActionResult<List<EventWithZonesDto>>> GetWithZonesInclude()
+    {
+        var result = await _db.Events
+        .OrderBy(e => e.Id)
+        .Select(e => new EventWithZonesDto(
+            e.Id,
+            e.Title,
+            e.TicketZones.Select(z => new ZoneDto(z.Id, z.Name, z.Price, z.RemainingQty)).ToList()
+        ))
+        .ToListAsync();   // 到這裡才送 SQL
+
+        return Ok(result);
+    }
 }

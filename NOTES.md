@@ -462,3 +462,26 @@
   - **邊界**：`CHECK (total_qty > remaining_qty)` 少等號，剛上架（100／100）的資料會被擋；`quantity >= 0` 該是 `> 0`。
   - **逐行對照規格**：`events.role`（複製後沒改成 `is_active`）、`venue` 寫成 100、`create_at` 少 `d`、`created_at` 用 `timestamp`。驗收腳本只測行為，抓不到欄位名與型別。
   - **以檔案為準**：改檔案、存檔、再貼進 DBeaver 執行，不要在 DBeaver 裡改完忘記改回檔案。
+
+---
+
+## 階段二：2.2 EF Core CRUD、Migration、AsNoTracking 與防 N+1
+
+### 📌 核心重點與前端對照
+- **Entity** 是對應資料表的 C# 類別（類別＝表、物件＝列、屬性＝欄位）；**DTO** 是 API 收送的形狀。`record`／`class`／`interface` 是語法，DTO／Entity／Service 是用途。
+- **Migration**：`dotnet ef migrations add` 只產檔，`database update` 才改資料庫。
+- **Change Tracking**（≈ 表單 `dirty`）：追蹤中的物件改屬性後 `SaveChangesAsync()` 才 `UPDATE`。`AsNoTracking()` 查出的是副本，改了不會寫回（≈ 改了本地資料但沒打 `PUT`）。
+- **`ToListAsync()` 是分界線**：之前的 `Where`／`Select` 翻成 SQL，之後的只是操作記憶體。
+- **導覽屬性**：資料表沒有這個欄位，EF 依屬性型別判斷。沒載入時是空的、不報錯。多筆用 `= new()`，單筆用 `= null!`（寫 `new()` 會讓 EF 多新增一筆空資料）。
+- **N+1**：1 條查清單＋N 條逐筆查關聯。只讀用 `Select` 投影；要修改才查 Entity＋`Include`。
+- **FK 放在「多」的那邊**，`Include` 兩個方向都能用。EF 的關聯設定決定怎麼 JOIN，資料庫 FK 約束負責擋掉不存在的 id。
+- **蛇形命名**：PostgreSQL 把沒加引號的名稱轉小寫，大駝峰表名手寫 SQL 要一直加雙引號。`UseSnakeCaseNamingConvention()` 解決；舊資料庫要先把 `__EFMigrationsHistory` 的兩個欄位改名。
+- **非 null 的 `DateTime`** 沒送時是 `0001-01-01`，`[Required]` 擋不到，要用 `DateTime?`。`timestamptz` 只收 UTC（`ToUniversalTime()`）。
+
+### 💬 課堂 Q&A 精華
+- **Q1：`Include` 做了什麼？導覽屬性有存進資料庫嗎？** **A**：沒有存。`Include` 讓 EF 用 `LEFT JOIN` 把關聯資料一起查回並填進屬性。
+- **Q2：有 `= new()` EF 才知道是導覽屬性嗎？** **A**：不是，看型別。`= new()` 只是避免 C# 的 null。
+- **Q3：`Include` 的前提是對方有 FK 指向我嗎？** **A**：前提是 EF 知道兩者的關聯；FK 可能在對方或自己身上。
+- **Q4：手寫 SQL 都加雙引號不就好了？** **A**：可以，但容易漏、C# 字串裡要跳脫；蛇形是 PostgreSQL 常見慣例。
+- **Q5：`database update` 後 DBeaver 看不到新資料庫？** **A**：連線設定勾「Show all databases」。
+- **作業重點**：修改要先查出（追蹤中）再改屬性；`FindAsync` 不載入導覽屬性，檢查有沒有子資料用 `AnyAsync`。
