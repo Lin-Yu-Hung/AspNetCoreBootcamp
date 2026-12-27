@@ -485,3 +485,28 @@
 - **Q4：手寫 SQL 都加雙引號不就好了？** **A**：可以，但容易漏、C# 字串裡要跳脫；蛇形是 PostgreSQL 常見慣例。
 - **Q5：`database update` 後 DBeaver 看不到新資料庫？** **A**：連線設定勾「Show all databases」。
 - **作業重點**：修改要先查出（追蹤中）再改屬性；`FindAsync` 不載入導覽屬性，檢查有沒有子資料用 `AnyAsync`。
+
+## 階段二：2.3 Transaction 交易一致性、Index 索引與 EXPLAIN
+
+### 📌 核心重點與前端對照
+- **Transaction**：全部成功或全部取消。`BEGIN` → 多條 SQL → `COMMIT`／`ROLLBACK`。（≈ 連打兩支 API，第二支失敗時第一支也要能取消）
+- **ACID**：原子性（全做或全不做）、一致性（符合約束）、隔離性（別人看不到未 `COMMIT` 的資料）、持久性（`COMMIT` 後不會消失）。
+- **EF Core**：一次 `SaveChangesAsync()` 本身就是一個交易；兩次以上要綁在一起才用 `BeginTransactionAsync()`。沒走到 `CommitAsync()` 就離開會自動回滾。
+- `SaveChangesAsync()` 時 SQL 已經執行，只是未定案；自己的交易看得到，別的連線看不到。`Id` 要存檔後才有值。
+- **回滾只還原資料庫**，C# 記憶體裡的物件仍是改過的值。
+- **交易不等於防超賣**：「讀取→判斷→寫回」之間仍有空隙（2.4）。
+- **Index**：另一份排好序的 B-tree（≈ `Map`，但也支援範圍與排序），路標決定走哪一路，最底層記著列的位置。讀變快、寫變慢、佔空間。
+- **複合索引看欄位順序**：`(A, B)` 可用於查 `A`、查 `A`＋`B`；只查 `B` 很難利用。`LIKE '%x'` 開頭是 `%` 用不上。
+- **唯一索引** `HasIndex(...).IsUnique()`：兼具限制重複的功能，是併發下的最後防線。`HasIndex` 設索引，`HasOne(...).WithMany()` 設關聯。
+- **FK 索引**：PostgreSQL 不會自動建，EF Core Migration 會建（若已有以 FK 開頭的索引就不重複建）。
+- **EXPLAIN**：`Seq Scan` 全表掃、`Index Scan` 走索引、`Index Cond` 在索引裡定位、`Filter` 讀出後再篩。`EXPLAIN ANALYZE` 會真的執行。
+- `int?` ＋ `[Required]` 才分得出「沒送」和「送 0」，取值用 `.Value`。
+
+### 💬 課堂 Q&A 精華
+- **Q1：`CountAsync` 什麼時候用？** **A**：只要一個數字時（可加條件）；清單每筆都要帶數字用 `Select` 裡的 `Count()`；只問有沒有用 `AnyAsync`；算總張數用 `SumAsync`。
+- **Q2：`BEGIN` 做了什麼？** **A**：讓這條連線後續的 SQL 算同一組，直到 `COMMIT`／`ROLLBACK`。
+- **Q3：C# 的查詢有沒有走索引？** **A**：從終端機複製 EF 產生的 SQL，換掉參數後 `EXPLAIN ANALYZE`。資料太少時出現 `Seq Scan` 是正常的。
+- **Q4：索引存在哪裡、怎麼查？** **A**：存在資料庫裡、和資料表分開；B-tree 每個節點很多路（不是二分），每層只走一路。`pg_indexes` 或 DBeaver「索引」分頁可看到。
+- **Q5：只有 B-tree 嗎？** **A**：PostgreSQL 還有 Hash、GIN、GiST、BRIN；本課程只需要 B-tree。
+- **Q6：為什麼能同時有唯一索引和複合索引？** **A**：唯一講「能不能重複」，複合講「幾個欄位」；一張表可以有很多索引。
+- **Q7：多對一為什麼要 `WithMany`？** **A**：`HasOne` 只回答一半；另一邊「有很多筆」才是多對一，寫成 `WithOne` 會變一對一。一的那邊沒有清單屬性時括號留空。

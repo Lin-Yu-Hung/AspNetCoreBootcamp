@@ -22,6 +22,76 @@ namespace Stage2_Homework.Migrations
 
             NpgsqlModelBuilderExtensions.UseIdentityByDefaultColumns(modelBuilder);
 
+            modelBuilder.Entity("Stage2_Homework.Entities.Order", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BuyerEmail")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("buyer_email");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<int>("ShowId")
+                        .HasColumnType("integer")
+                        .HasColumnName("show_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_orders");
+
+                    b.HasIndex("BuyerEmail", "CreatedAt")
+                        .HasDatabaseName("ix_orders_buyer_email_created_at");
+
+                    b.HasIndex("ShowId", "BuyerEmail")
+                        .IsUnique()
+                        .HasDatabaseName("ix_orders_show_id_buyer_email");
+
+                    b.ToTable("orders", (string)null);
+                });
+
+            modelBuilder.Entity("Stage2_Homework.Entities.OrderLog", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("message");
+
+                    b.Property<int>("OrderId")
+                        .HasColumnType("integer")
+                        .HasColumnName("order_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_order_logs");
+
+                    b.HasIndex("OrderId")
+                        .HasDatabaseName("ix_order_logs_order_id");
+
+                    b.ToTable("order_logs", (string)null);
+                });
+
             modelBuilder.Entity("Stage2_Homework.Entities.Show", b =>
                 {
                     b.Property<int>("Id")
@@ -30,6 +100,10 @@ namespace Stage2_Homework.Migrations
                         .HasColumnName("id");
 
                     NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<int>("RemainingQty")
+                        .HasColumnType("integer")
+                        .HasColumnName("remaining_qty");
 
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("timestamp with time zone")
@@ -81,6 +155,30 @@ namespace Stage2_Homework.Migrations
                         .HasName("pk_venues");
 
                     b.ToTable("venues", (string)null);
+                });
+
+            modelBuilder.Entity("Stage2_Homework.Entities.Order", b =>
+                {
+                    b.HasOne("Stage2_Homework.Entities.Show", "Show")
+                        .WithMany()
+                        .HasForeignKey("ShowId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_orders_shows_show_id");
+
+                    b.Navigation("Show");
+                });
+
+            modelBuilder.Entity("Stage2_Homework.Entities.OrderLog", b =>
+                {
+                    b.HasOne("Stage2_Homework.Entities.Order", "Order")
+                        .WithMany()
+                        .HasForeignKey("OrderId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_order_logs_orders_order_id");
+
+                    b.Navigation("Order");
                 });
 
             modelBuilder.Entity("Stage2_Homework.Entities.Show", b =>

@@ -46,6 +46,44 @@ namespace Stage2_Lesson.Migrations
                     b.ToTable("events", (string)null);
                 });
 
+            modelBuilder.Entity("Stage2_Lesson.Entities.Order", b =>
+                {
+                    b.Property<int>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("integer")
+                        .HasColumnName("id");
+
+                    NpgsqlPropertyBuilderExtensions.UseIdentityByDefaultColumn(b.Property<int>("Id"));
+
+                    b.Property<string>("BuyerEmail")
+                        .IsRequired()
+                        .HasColumnType("text")
+                        .HasColumnName("buyer_email");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("timestamp with time zone")
+                        .HasColumnName("created_at");
+
+                    b.Property<int>("Quantity")
+                        .HasColumnType("integer")
+                        .HasColumnName("quantity");
+
+                    b.Property<int>("TicketZoneId")
+                        .HasColumnType("integer")
+                        .HasColumnName("ticket_zone_id");
+
+                    b.HasKey("Id")
+                        .HasName("pk_orders");
+
+                    b.HasIndex("TicketZoneId")
+                        .HasDatabaseName("ix_orders_ticket_zone_id");
+
+                    b.HasIndex("BuyerEmail", "CreatedAt")
+                        .HasDatabaseName("ix_orders_buyer_email_created_at");
+
+                    b.ToTable("orders", (string)null);
+                });
+
             modelBuilder.Entity("Stage2_Lesson.Entities.TicketZone", b =>
                 {
                     b.Property<int>("Id")
@@ -84,6 +122,18 @@ namespace Stage2_Lesson.Migrations
                         .HasDatabaseName("ix_ticket_zones_event_id");
 
                     b.ToTable("ticket_zones", (string)null);
+                });
+
+            modelBuilder.Entity("Stage2_Lesson.Entities.Order", b =>
+                {
+                    b.HasOne("Stage2_Lesson.Entities.TicketZone", "TicketZone")
+                        .WithMany()
+                        .HasForeignKey("TicketZoneId")
+                        .OnDelete(DeleteBehavior.Restrict)
+                        .IsRequired()
+                        .HasConstraintName("fk_orders_ticket_zones_ticket_zone_id");
+
+                    b.Navigation("TicketZone");
                 });
 
             modelBuilder.Entity("Stage2_Lesson.Entities.TicketZone", b =>
